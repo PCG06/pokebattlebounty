@@ -3477,7 +3477,7 @@ bool8 ScrCmd_questmenu(struct ScriptContext *ctx)
     return TRUE;
 }
 
-bool8 ScrCmd_returnqueststate(struct ScriptContext *ctx)
+bool8 ScrCmd_getqueststate(struct ScriptContext *ctx)
 {
     u8 questId = VarGet(ScriptReadByte(ctx));
 

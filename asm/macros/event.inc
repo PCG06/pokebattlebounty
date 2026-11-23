@@ -3114,13 +3114,13 @@
     .endm
 
     @ Check the quest state and return a number associated with quest state
-    .macro returnqueststate questId:req
-    callnative ScrCmd_returnqueststate, requests_effects=1
+    .macro getqueststate questId:req
+    callnative ScrCmd_getqueststate, requests_effects=1
     .byte \questId
     .endm
 
-    .macro openquestmenu
-    questmenu 0 0
+    .macro openquestmenu, quest=QUEST_1
+    questmenu QUEST_MENU_OPEN, \quest
     .endm
 
     @ Starts the specified quest.
