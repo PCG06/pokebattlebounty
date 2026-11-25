@@ -3416,8 +3416,10 @@ bool8 ScrCmd_normalmsg(struct ScriptContext *ctx)
 
 bool8 ScrCmd_questmenu(struct ScriptContext *ctx)
 {
-    u8 caseId = ScriptReadByte(ctx);
-    u8 questId = VarGet(ScriptReadByte(ctx));
+    u32 caseId = VarGet(ScriptReadByte(ctx));
+    u32 questId = VarGet(ScriptReadByte(ctx));
+
+    Script_RequestEffects(SCREFF_V1);
 
     switch (caseId)
     {
@@ -3428,49 +3430,40 @@ bool8 ScrCmd_questmenu(struct ScriptContext *ctx)
         ScriptContext_Stop();
         break;
     case QUEST_MENU_UNLOCK_QUEST:
-        QuestMenu_GetSetQuestState(questId, FLAG_SET_UNLOCKED);
+        SetQuestUnlocked(questId);
         break;
     case QUEST_MENU_SET_ACTIVE:
-        QuestMenu_GetSetQuestState(questId, FLAG_SET_UNLOCKED);
-        QuestMenu_GetSetQuestState(questId, FLAG_SET_ACTIVE);
+        SetQuestUnlocked(questId);
+        SetQuestActiveState(questId);
         break;
     case QUEST_MENU_SET_REWARD:
-        QuestMenu_GetSetQuestState(questId, FLAG_SET_UNLOCKED);
-        QuestMenu_GetSetQuestState(questId, FLAG_SET_REWARD);
-        QuestMenu_GetSetQuestState(questId, FLAG_REMOVE_ACTIVE);
+        SetQuestUnlocked(questId);
+        SetQuestRewardState(questId);
+        RemoveQuestActiveState(questId);
         break;
     case QUEST_MENU_COMPLETE_QUEST:
-        QuestMenu_GetSetQuestState(questId, FLAG_SET_UNLOCKED);
-        QuestMenu_GetSetQuestState(questId, FLAG_SET_COMPLETED);
-        QuestMenu_GetSetQuestState(questId, FLAG_REMOVE_ACTIVE);
-        QuestMenu_GetSetQuestState(questId, FLAG_REMOVE_REWARD);
+        SetQuestUnlocked(questId);
+        SetQuestCompletedState(questId);
+        RemoveQuestActiveState(questId);
+        RemoveQuestRewardState(questId);
         break;
     case QUEST_MENU_CHECK_UNLOCKED:
-        if (QuestMenu_GetSetQuestState(questId, FLAG_GET_UNLOCKED))
-            gSpecialVar_Result = TRUE;
-        else
-            gSpecialVar_Result = FALSE;
+        gSpecialVar_Result = IsQuestUnlocked(questId);
         break;
     case QUEST_MENU_CHECK_ACTIVE:
-        if (QuestMenu_GetSetQuestState(questId, FLAG_GET_ACTIVE))
-            gSpecialVar_Result = TRUE;
-        else
-            gSpecialVar_Result = FALSE;
+        gSpecialVar_Result = IsQuestActiveState(questId);
         break;
     case QUEST_MENU_CHECK_REWARD:
-        if (QuestMenu_GetSetQuestState(questId, FLAG_GET_REWARD))
-            gSpecialVar_Result = TRUE;
-        else
-            gSpecialVar_Result = FALSE;
+        gSpecialVar_Result = IsQuestRewardState(questId);
         break;
     case QUEST_MENU_CHECK_COMPLETE:
-        if (QuestMenu_GetSetQuestState(questId, FLAG_GET_COMPLETED))
-            gSpecialVar_Result = TRUE;
-        else
-            gSpecialVar_Result = FALSE;
+        gSpecialVar_Result = IsQuestCompletedState(questId);
         break;
     case QUEST_MENU_BUFFER_QUEST_NAME:
-            QuestMenu_CopyQuestName(gStringVar1, questId);
+        QuestMenu_CopyQuestName(gStringVar1, questId);
+        break;
+    case QUEST_MENU_CHECK_COMPLETED_SUBQUESTS:
+        gSpecialVar_Result = CountCompletedSubquests(questId);
         break;
     }
 
@@ -3479,24 +3472,26 @@ bool8 ScrCmd_questmenu(struct ScriptContext *ctx)
 
 bool8 ScrCmd_getqueststate(struct ScriptContext *ctx)
 {
-    u8 questId = VarGet(ScriptReadByte(ctx));
+    u32 questId = VarGet(ScriptReadByte(ctx));
 
-    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_INACTIVE))
+    Script_RequestEffects(SCREFF_V1);
+
+    if (IsQuestInactiveState(questId))
     {
         gSpecialVar_Result = FLAG_GET_INACTIVE;
         return FALSE;
     }
-    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_ACTIVE))
+    if (IsQuestActiveState(questId))
     {
         gSpecialVar_Result = FLAG_GET_ACTIVE;
         return FALSE;
     }
-    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_REWARD))
+    if (IsQuestRewardState(questId))
     {
         gSpecialVar_Result = FLAG_GET_REWARD;
         return FALSE;
     }
-    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_COMPLETED))
+    if (IsQuestCompletedState(questId))
     {
         gSpecialVar_Result = FLAG_GET_COMPLETED;
         return FALSE;
@@ -3507,20 +3502,19 @@ bool8 ScrCmd_getqueststate(struct ScriptContext *ctx)
 
 bool8 ScrCmd_subquestmenu(struct ScriptContext *ctx)
 {
-    u8 caseId = ScriptReadByte(ctx);
-    u8 parentId = VarGet(ScriptReadHalfword(ctx));
-    u8 childId = VarGet(ScriptReadHalfword(ctx));
+    u32 caseId = VarGet(ScriptReadByte(ctx));
+    u32 parentId = VarGet(ScriptReadHalfword(ctx));
+    u32 childId = VarGet(ScriptReadHalfword(ctx));
+
+    Script_RequestEffects(SCREFF_V1);
 
     switch (caseId)
     {
     case QUEST_MENU_COMPLETE_QUEST:
-        QuestMenu_GetSetSubquestState(parentId, FLAG_SET_COMPLETED, childId);
+        SetSubquestCompletedState(parentId, childId);
         break;
     case QUEST_MENU_CHECK_COMPLETE:
-        if (QuestMenu_GetSetSubquestState(parentId, FLAG_GET_COMPLETED, childId))
-            gSpecialVar_Result = TRUE;
-        else
-            gSpecialVar_Result = FALSE;
+        gSpecialVar_Result = IsSubquestCompletedState(parentId, childId);
         break;
     case QUEST_MENU_BUFFER_QUEST_NAME:
         QuestMenu_CopySubquestName(gStringVar1, parentId, childId);

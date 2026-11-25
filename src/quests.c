@@ -33,22 +33,22 @@ struct QuestMenuResources
     MainCallback savedCallback;
     u8 moveModeOrigPos;
     u8 spriteIconSlot;
-    u16 oldPaletteTag;
     u8 maxShowed;
     u8 nItems;
-    u8 scrollIndicatorArrowPairId;
-    s16 data[3];
     u8 filterMode;
-    u8 parentQuest;
+    u8 parentId; // for subquests
+    u8 scrollIndicatorArrowPairId;
     bool8 restoreCursor;
+    s16 data[3];
+    u16 oldPaletteTag;
 };
 
 struct QuestMenuStaticResources
 {
     MainCallback savedCallback;
+    u8 initialized;
     u16 scroll;
     u16 row;
-    u8 initialized;
     u16 storedScrollOffset;
     u16 storedRowPosition;
 };
@@ -63,7 +63,6 @@ EWRAM_DATA static void *sQuestNamePointer = NULL;
 EWRAM_DATA static u8 **sQuestNameArray = NULL;
 
 // This File's Functions
-void QuestMenu_Init(u8 a0, MainCallback callback);
 static void MainCB(void);
 static void VBlankCB(void);
 static void RunSetup(void);
@@ -74,9 +73,9 @@ static void QuestMenu_InitWindows(void);
 static bool32 InitBackgrounds(void);
 static void InitItems(void);
 static bool32 AllocateResourcesForListMenu(void);
-static void AllocateMemoryForArray();
+static void AllocateMemoryForArray(void);
 static void PlaceTopMenuScrollIndicatorArrows(void);
-static void SetInitializedFlag(u8 a0);
+static void SetInitializedFlag(u32 a0);
 
 static u32 GetCursorPosition(void);
 static void SetCursorPosition(void);
@@ -86,21 +85,24 @@ static bool32 IfRowIsOutOfBounds(void);
 static void SaveScrollAndRow(s16 *data);
 
 static void ClearModeOnStartup(void);
-static u32 ManageMode(u8 action);
-static u32 ToggleAlphaMode(u8 mode);
-static u32 ToggleSubquestMode(u8 mode);
-static u32 IncrementMode(u8 mode);
+static u32 ManageMode(u32 action);
+static u32 ToggleAlphaMode(u32 mode);
+static u32 ToggleSubquestMode(u32 mode);
+static u32 IncrementMode(u32 mode);
 static bool32 IsSubquestMode(void);
 static bool32 IsNotFilteredMode(void);
 static bool32 IsAlphaMode(void);
 
 static void BuildMenuTemplate(void);
-static u32 GetModeAndGenerateList();
-static u32 CountNumberListRows();
-static u8 *DefineQuestOrder();
-static u32 GenerateSubquestList();
+static u32 GetModeAndGenerateList(void);
+static u32 CountNumberListRows(void);
+static u8 *DefineQuestOrder(void);
+static u32 GenerateSubquestList(void);
 static u32 GenerateList(bool32 isFiltered);
-static void AssignCancelNameAndId(u8 numRow);
+static void AssignCancelNameAndId(u32 numRow);
+
+static u32 QuestMenu_GetSetSubquestState(u32 parentId, u32 childId, u32 caseId);
+static u32 QuestMenu_GetSetQuestState(u32 questId, u32 caseId);
 
 static u32 CountUnlockedQuests(void);
 static u32 CountInactiveQuests(void);
@@ -109,41 +111,34 @@ static u32 CountRewardQuests(void);
 static u32 CountCompletedQuests(void);
 static u32 CountFavoriteQuests(void);
 
-static void PopulateEmptyRow(u8 countQuest);
-static void PrependQuestNumber(u8 countQuest);
-static void SetFavoriteQuest(u8 countQuest);
-static void PopulateQuestName(u8 countQuest);
-static void PopulateSubquestName(u8 parentQuest, u8 countQuest);
-static void PopulateListRowNameAndId(u8 row, u8 countQuest);
-static bool32 DoesQuestHaveChildrenAndNotInactive(u16 itemId);
-static void AddSubQuestButton(u8 countQuest);
+static void PopulateEmptyRow(u32 countQuest);
+static void PrependQuestNumber(u32 countQuest);
+static void SetFavoriteQuest(u32 countQuest);
+static void PopulateQuestName(u32 countQuest);
+static void PopulateSubquestName(u32 parentId, u32 childId);
+static void PopulateListRowNameAndId(u32 row, u32 questId);
+static bool32 DoesQuestHaveChildrenAndNotInactive(u32 questId);
+static void AddSubQuestButton(u32 questId);
 static void QuestMenu_AddTextPrinterParameterized(u8 windowId, u8 fontId, const u8 *str, u8 x, u8 y, u8 letterSpacing, u8 lineSpacing, u8 speed,  u8 colorIdx);
-static void MoveCursorFunc(s32 itemIndex, bool8 onInit, struct ListMenu *list);
+static void MoveCursorFunc(s32 questId, bool8 onInit, struct ListMenu *list);
 static void PlayCursorSound(bool32 firstRun);
-static void PrintDetailsForCancel();
-static void GenerateAndPrintQuestDetails(s32 questId);
-static void GenerateQuestLocation(s32 questId);
-static void PrintQuestLocation(s32 questId);
-static void GenerateQuestFlavorText(s32 questId);
-static void UpdateQuestFlavorText(s32 questId);
-static void PrintQuestFlavorText(s32 questId);
+static void PrintDetailsForCancel(void);
+static void GenerateAndPrintQuestDetails(u32 questId);
+static void GenerateQuestLocation(u32 questId);
+static void PrintQuestLocation(u32 questId);
+static void GenerateQuestFlavorText(u32 questId);
+static void UpdateQuestFlavorText(u32 questId);
+static void PrintQuestFlavorText(u32 questId);
 
-static bool32 UNUSED IsQuestUnlocked(s32 questId);
-static bool32 IsQuestActiveState(s32 questId);
-static bool32 IsQuestInactiveState(s32 questId);
-static bool32 IsQuestRewardState(s32 questId);
-static bool32 IsQuestCompletedState(s32 questId);
-static bool32 IsSubquestCompletedState(s32 questId);
-
-static void DetermineSpriteType(s32 questId);
-static void QuestMenu_CreateSprite(u16 itemId, u8 idx, u8 spriteType);
+static void DetermineSpriteType(u32 questId);
+static void QuestMenu_CreateSprite(u32 questId, u32 idx, u32 spriteType);
 static void ResetSpriteState(void);
-static void QuestMenu_DestroySprite(u8 idx);
+static void QuestMenu_DestroySprite(u32 idx);
 
-static void GenerateStateAndPrint(u8 windowId, u32 itemId, u8 y);
-static u32 GenerateSubquestState(u8 questId);
-static u32 GenerateQuestState(u8 questId);
-static void PrintQuestState(u8 windowId, u8 y, u8 colorIndex);
+static void GenerateStateAndPrint(u8 windowId, u32 questId, u8 y);
+static u32 GenerateSubquestState(u32 questId);
+static u32 GenerateQuestState(u32 questId);
+static void PrintQuestState(u32 windowId, u32 y, u32 colorIndex);
 
 static void GenerateAndPrintHeader(void);
 static void GenerateDenominatorNumQuests(void);
@@ -154,20 +149,20 @@ static void PrintMenuContext(void);
 static void PrintTypeFilterButton(void);
 
 static void Task_Main(u8 taskId);
-static void ManageFavorites(u8 index);
+static void ManageFavorites(u32 index);
 static void Task_QuestMenuCleanUp(u8 taskId);
 static void RestoreSavedScrollAndRow(s16 *data);
 static void ResetCursorToTop(s16 *data);
 static void QuestMenu_RemoveScrollIndicatorArrowPair(void);
-static void EnterSubquestModeAndCleanUp(u8 taskId, s16 *data, s32 input);
+static void EnterSubquestModeAndCleanUp(u8 taskId, s16 *data, u32 questId);
 static void ChangeModeAndCleanUp(u8 taskId);
 static void ToggleAlphaModeAndCleanUp(u8 taskId);
-static void ToggleFavoriteAndCleanUp(u8 taskId, u8 selectedQuestId);
-static bool32 CheckSelectedIsCancel(u8 selectedQuestId);
+static void ToggleFavoriteAndCleanUp(u8 taskId, u32 questId);
+static bool32 CheckSelectedIsCancel(u32 questId);
 static void ReturnFromSubquestAndCleanUp(u8 taskId);
 
 static void SetGpuRegBaseForFade(void);
-static void InitFadeVariables(u8 taskId, u8 blendWeight, u8 frameDelay, u8 frameTimerBase, u8 delta);
+static void InitFadeVariables(u8 taskId, u32 blendWeight, u32 frameDelay, u32 frameTimerBase, u32 delta);
 static void PrepareFadeOut(u8 taskId);
 static bool32 HandleFadeOut(u8 taskId);
 static void PrepareFadeIn(u8 taskId);
@@ -304,10 +299,8 @@ static const u8 sQuestMenuWindowFontColors[][4] =
 // Functions begin here
 
 // ported from firered by ghoulslash
-void QuestMenu_Init(u8 a0, MainCallback callback)
+void QuestMenu_Init(u32 a0, MainCallback callback)
 {
-    u8 i;
-
     if (a0 >= 2)
     {
         SetMainCallback2(callback);
@@ -330,7 +323,8 @@ void QuestMenu_Init(u8 a0, MainCallback callback)
     sStateDataPtr->spriteIconSlot = 0;
     sStateDataPtr->scrollIndicatorArrowPairId = 0xFF;
     sStateDataPtr->savedCallback = 0;
-    for (i = 0; i < 3; i++)
+
+    for (u32 i = 0; i < 3; i++)
     {
         sStateDataPtr->data[i] = 0;
     }
@@ -522,12 +516,10 @@ static bool32 LoadGraphics(void)
 
 static void QuestMenu_InitWindows(void)
 {
-    u8 i;
-
     InitWindows(sQuestMenuHeaderWindowTemplates);
     DeactivateAllTextPrinters();
 
-    for (i = 0; i < 3; i++)
+    for (u32 i = 0; i < 3; i++)
     {
         FillWindowPixelBuffer(i, 0x00);
         PutWindowTilemap(i);
@@ -567,11 +559,11 @@ static void InitItems(void)
 }
 
 #define try_alloc(ptr__, size) ({ \
-        void ** ptr = (void **)&(ptr__);             \
+        void ** ptr = (void **)&(ptr__);    \
         *ptr = Alloc(size);                 \
         if (*ptr == NULL)                   \
         {                                   \
-            FreeResources();                  \
+            FreeResources();                \
             FadeAndBail();                  \
             return FALSE;                   \
         }                                   \
@@ -585,12 +577,10 @@ static bool32 AllocateResourcesForListMenu(void)
 
 void AllocateMemoryForArray(void)
 {
-    u8 i;
-    u8 allocateRows = QUEST_ARRAY_COUNT + 1;
-
+    u32 allocateRows = QUEST_ARRAY_COUNT + 1;
     sQuestNameArray = Alloc(sizeof(void *) * allocateRows);
 
-    for (i = 0; i < allocateRows; i++)
+    for (u32 i = 0; i < allocateRows; i++)
     {
         sQuestNameArray[i] = Alloc(sizeof(u8) * 32);
     }
@@ -598,18 +588,17 @@ void AllocateMemoryForArray(void)
 
 static void PlaceTopMenuScrollIndicatorArrows(void)
 {
-    u8 listSize = CountNumberListRows();
+    u32 listSize = CountNumberListRows();
 
     if (listSize < sStateDataPtr->maxShowed)
     {
         listSize = sStateDataPtr->maxShowed;
     }
 
-    sStateDataPtr->scrollIndicatorArrowPairId =
-          AddScrollIndicatorArrowPairParameterized(2, 94, 8, 90, (listSize - sStateDataPtr->maxShowed), 110, 110, &sListMenuState.scroll);
+    sStateDataPtr->scrollIndicatorArrowPairId = AddScrollIndicatorArrowPairParameterized(2, 94, 8, 90, (listSize - sStateDataPtr->maxShowed), 110, 110, &sListMenuState.scroll);
 }
 
-static void SetInitializedFlag(u8 a0)
+static void SetInitializedFlag(u32 a0)
 {
     sListMenuState.initialized = a0;
 }
@@ -642,18 +631,15 @@ static void SetCursorPosition(void)
 
 static void SetScrollPosition(void)
 {
-    u8 i;
-
     if (sListMenuState.row > 3)
     {
-        for (i = 0; i <= sListMenuState.row - 3;
-                    sListMenuState.row--, sListMenuState.scroll++, i++)
+        for (u32 i = 0; i <= sListMenuState.row - 3; i++)
         {
-            if (sListMenuState.scroll + sStateDataPtr->maxShowed ==
-                        sStateDataPtr->nItems + 1)
-            {
+            if (sListMenuState.scroll + sStateDataPtr->maxShowed == sStateDataPtr->nItems + 1)
                 break;
-            }
+
+            sListMenuState.row--;
+            sListMenuState.scroll++;
         }
     }
 }
@@ -693,9 +679,9 @@ void ClearModeOnStartup(void)
     sStateDataPtr->filterMode = 0;
 }
 
-static u32 ManageMode(u8 action)
+static u32 ManageMode(u32 action)
 {
-    u8 mode = sStateDataPtr->filterMode;
+    u32 mode = sStateDataPtr->filterMode;
 
     switch (action)
     {
@@ -717,7 +703,7 @@ static u32 ManageMode(u8 action)
     return mode;
 }
 
-static u32 ToggleSubquestMode(u8 mode)
+static u32 ToggleSubquestMode(u32 mode)
 {
     if (IsSubquestMode())
     {
@@ -733,7 +719,7 @@ static u32 ToggleSubquestMode(u8 mode)
     return mode;
 }
 
-static u32 ToggleAlphaMode(u8 mode)
+static u32 ToggleAlphaMode(u32 mode)
 {
     if (IsAlphaMode())
     {
@@ -747,7 +733,7 @@ static u32 ToggleAlphaMode(u8 mode)
     return mode;
 }
 
-static u32 IncrementMode(u8 mode)
+static u32 IncrementMode(u32 mode)
 {
     if (mode % 10 == SORT_DONE)
     {
@@ -775,7 +761,7 @@ static bool32 IsSubquestMode(void)
 
 static bool32 IsNotFilteredMode(void)
 {
-    u8 mode = sStateDataPtr->filterMode % 10;
+    u32 mode = sStateDataPtr->filterMode % 10;
 
     if (mode == FLAG_GET_UNLOCKED)
     {
@@ -802,7 +788,7 @@ static bool32 IsAlphaMode(void)
 
 static void BuildMenuTemplate(void)
 {
-    u8 lastRow = GetModeAndGenerateList();
+    u32 lastRow = GetModeAndGenerateList();
 
     AssignCancelNameAndId(lastRow);
 
@@ -826,7 +812,7 @@ static void BuildMenuTemplate(void)
     gMultiuseListMenuTemplate.cursorKind = 0;
 }
 
-static u32 GetModeAndGenerateList()
+static u32 GetModeAndGenerateList(void)
 {
     if (IsSubquestMode())
     {
@@ -838,13 +824,13 @@ static u32 GetModeAndGenerateList()
     }
 }
 
-static u32 CountNumberListRows()
+static u32 CountNumberListRows(void)
 {
-    u8 mode = sStateDataPtr->filterMode % 10;
+    u32 mode = sStateDataPtr->filterMode % 10;
 
     if (IsSubquestMode())
     {
-        return gMainQuests[sStateDataPtr->parentQuest].numSubquests + 1;
+        return gMainQuests[sStateDataPtr->parentId].numSubquests + 1;
     }
 
     switch (mode)
@@ -864,28 +850,26 @@ static u32 CountNumberListRows()
     return 1;
 }
 
-static u8 *DefineQuestOrder()
+static u8 *DefineQuestOrder(void)
 {
     static u8 sortedList[QUEST_COUNT];
-    u8 a, c, d;
-    u8 placeholderVariable;
 
-    for (a = 0; a < QUEST_COUNT; a++)
+    for (u32 i = 0; i < QUEST_COUNT; i++)
     {
-        sortedList[a] = a;
+        sortedList[i] = i;
     }
 
     if (IsAlphaMode())
     {
-        for (c = 0; c < QUEST_COUNT; c++)
+        for (u32 i = 0; i < QUEST_COUNT; i++)
         {
-            for (d = c + 1; d < QUEST_COUNT; d++)
+            for (u32 j = i + 1; j < QUEST_COUNT; j++)
             {
-                if (StringCompare(gMainQuests[sortedList[c]].name, gMainQuests[sortedList[d]].name) > 0)
+                if (StringCompare(gMainQuests[sortedList[i]].name, gMainQuests[sortedList[j]].name) > 0)
                 {
-                    placeholderVariable = sortedList[c];
-                    sortedList[c] = sortedList[d];
-                    sortedList[d] = placeholderVariable;
+                    u32 temp = sortedList[i];
+                    sortedList[i] = sortedList[j];
+                    sortedList[j] = temp;
                 }
             }
         }
@@ -894,18 +878,18 @@ static u8 *DefineQuestOrder()
     return sortedList;
 }
 
-static u32 GenerateSubquestList()
+static u32 GenerateSubquestList(void)
 {
-    u8 parentQuest = sStateDataPtr->parentQuest;
-    u8 lastRow = 0, numRow = 0, countQuest = 0;
+    u32 parentId = sStateDataPtr->parentId;
+    u32 lastRow = 0, childId = 0;
 
-    for (numRow = 0; numRow < gMainQuests[parentQuest].numSubquests; numRow++)
+    for (u32 numRow = 0; numRow < gMainQuests[parentId].numSubquests; numRow++)
     {
-        PrependQuestNumber(countQuest);
-        PopulateSubquestName(parentQuest, countQuest);
-        PopulateListRowNameAndId(numRow, countQuest);
+        PrependQuestNumber(childId);
+        PopulateSubquestName(parentId, childId);
+        PopulateListRowNameAndId(numRow, childId);
 
-        countQuest++;
+        childId++;
         lastRow = numRow + 1;
     }
     return lastRow;
@@ -913,27 +897,27 @@ static u32 GenerateSubquestList()
 
 static u32 GenerateList(bool32 isFiltered)
 {
-    u8 mode = sStateDataPtr-> filterMode % 10;
-    u8 numRow = 0, offset = 0, newRow = 0, countQuest = 0,
-       selectedQuestId = 0;
-    u8 *sortedQuestList;
+    u32 mode = sStateDataPtr->filterMode % 10;
+    u32 numRow = 0, offset = 0;
 
-    sortedQuestList = DefineQuestOrder();
+    u8 *sortedQuestList = DefineQuestOrder();
 
-    for (countQuest = 0; countQuest < QUEST_COUNT; countQuest++)
+    for (u32 i = 0; i < QUEST_COUNT; i++)
     {
-        selectedQuestId = *(sortedQuestList + countQuest);
+        u32 questId = *(sortedQuestList + i);
 
-        if (isFiltered && !QuestMenu_GetSetQuestState(selectedQuestId, mode))
+        if (isFiltered && !QuestMenu_GetSetQuestState(questId, mode))
         {
             continue;
         }
 
-        PopulateEmptyRow(selectedQuestId);
+        PopulateEmptyRow(questId);
 
-        if (QuestMenu_GetSetQuestState(selectedQuestId, FLAG_GET_FAVORITE))
+        u32 newRow;
+
+        if (IsQuestFavoriteState(questId))
         {
-            SetFavoriteQuest(selectedQuestId);
+            SetFavoriteQuest(questId);
             newRow = numRow;
             numRow++;
         }
@@ -943,13 +927,13 @@ static u32 GenerateList(bool32 isFiltered)
             offset++;
         }
 
-        PopulateQuestName(selectedQuestId);
-        PopulateListRowNameAndId(newRow, selectedQuestId);
+        PopulateQuestName(questId);
+        PopulateListRowNameAndId(newRow, questId);
     }
     return numRow + offset;
 }
 
-static void AssignCancelNameAndId(u8 numRow)
+static void AssignCancelNameAndId(u32 numRow)
 {
     if (IsSubquestMode())
     {
@@ -963,12 +947,12 @@ static void AssignCancelNameAndId(u8 numRow)
     sListMenuItems[numRow].id = LIST_CANCEL;
 }
 
-u8 QuestMenu_GetSetSubquestState(u8 quest, u8 caseId, u8 childQuest)
+static u32 QuestMenu_GetSetSubquestState(u32 parentId, u32 childId, u32 caseId)
 {
-    u8 uniqueId = gMainQuests[quest].subquests[childQuest].id;
-    u8  index = uniqueId / 8; // 8 bits per byte
-    u8    bit = uniqueId % 8;
-    u8    mask = 1 << bit;
+    u32 uniqueId = gMainQuests[parentId].subquests[childId].id;
+    u32 index = uniqueId / 8; // 8 bits per byte
+    u32 bit = uniqueId % 8;
+    u32 mask = 1 << bit;
 
     switch (caseId)
     {
@@ -982,11 +966,11 @@ u8 QuestMenu_GetSetSubquestState(u8 quest, u8 caseId, u8 childQuest)
     return -1;
 }
 
-u8 QuestMenu_GetSetQuestState(u8 quest, u8 caseId)
+static u32 QuestMenu_GetSetQuestState(u32 quest, u32 caseId)
 {
-    u8 index = quest * 5 / 8;
-    u8 bit = quest * 5 % 8;
-    u8 mask = 0, index2 = 0, bit2 = 0, index3 = 0, bit3 = 0, mask2 = 0, mask3 = 0;
+    u32 index = quest * 5 / 8;
+    u32 bit = quest * 5 % 8;
+    u32 mask = 0, index2 = 0, bit2 = 0, index3 = 0, bit3 = 0, mask2 = 0, mask3 = 0;
 
     /*
     * 0 : locked
@@ -1002,6 +986,7 @@ u8 QuestMenu_GetSetQuestState(u8 quest, u8 caseId)
     case FLAG_SET_UNLOCKED:
         break;
     case FLAG_GET_INACTIVE:
+    case FLAG_SET_INACTIVE:
     case FLAG_GET_ACTIVE:
     case FLAG_SET_ACTIVE:
     case FLAG_REMOVE_ACTIVE:
@@ -1037,6 +1022,7 @@ u8 QuestMenu_GetSetQuestState(u8 quest, u8 caseId)
         gSaveBlock2Ptr->mainQuestData[index] |= mask;
         return 1;
     case FLAG_GET_INACTIVE:
+    case FLAG_SET_INACTIVE:
         bit2 = bit + 1;
         bit3 = bit + 2;
         index2 = index;
@@ -1056,8 +1042,17 @@ u8 QuestMenu_GetSetQuestState(u8 quest, u8 caseId)
 
         mask2 = 1 << bit2;
         mask3 = 1 << bit3;
-        return !(gSaveBlock2Ptr->mainQuestData[index] & mask) && \
-               !(gSaveBlock2Ptr->mainQuestData[index2] & mask2) && \
+
+        if (caseId == FLAG_SET_INACTIVE)
+        {
+            gSaveBlock2Ptr->mainQuestData[index] &= ~mask;
+            gSaveBlock2Ptr->mainQuestData[index2] &= ~mask2;
+            gSaveBlock2Ptr->mainQuestData[index3] &= ~mask3;
+            return 1;
+        }
+
+        return !(gSaveBlock2Ptr->mainQuestData[index] & mask) &&
+               !(gSaveBlock2Ptr->mainQuestData[index2] & mask2) &&
                !(gSaveBlock2Ptr->mainQuestData[index3] & mask3);
     case FLAG_GET_ACTIVE:
         return gSaveBlock2Ptr->mainQuestData[index] & mask;
@@ -1094,11 +1089,11 @@ u8 QuestMenu_GetSetQuestState(u8 quest, u8 caseId)
 
 static u32 CountUnlockedQuests(void)
 {
-    u8 q = 0, i = 0;
+    u32 q = 0;
 
-    for (i = 0; i < QUEST_COUNT; i++)
+    for (u32 i = 0; i < QUEST_COUNT; i++)
     {
-        if (QuestMenu_GetSetQuestState(i, FLAG_GET_UNLOCKED))
+        if (IsQuestUnlocked(i))
         {
             q++;
         }
@@ -1108,11 +1103,11 @@ static u32 CountUnlockedQuests(void)
 
 static u32 CountInactiveQuests(void)
 {
-    u8 q = 0, i = 0;
+    u32 q = 0;
 
-    for (i = 0; i < QUEST_COUNT; i++)
+    for (u32 i = 0; i < QUEST_COUNT; i++)
     {
-        if (QuestMenu_GetSetQuestState(i, FLAG_GET_INACTIVE))
+        if (IsQuestInactiveState(i))
         {
             q++;
         }
@@ -1122,11 +1117,11 @@ static u32 CountInactiveQuests(void)
 
 static u32 CountActiveQuests(void)
 {
-    u8 q = 0, i = 0;
+    u32 q = 0;
 
-    for (i = 0; i < QUEST_COUNT; i++)
+    for (u32 i = 0; i < QUEST_COUNT; i++)
     {
-        if (QuestMenu_GetSetQuestState(i, FLAG_GET_ACTIVE))
+        if (IsQuestActiveState(i))
         {
             q++;
         }
@@ -1136,11 +1131,11 @@ static u32 CountActiveQuests(void)
 
 static u32 CountRewardQuests(void)
 {
-    u8 q = 0, i = 0;
+    u32 q = 0;
 
-    for (i = 0; i < QUEST_COUNT; i++)
+    for (u32 i = 0; i < QUEST_COUNT; i++)
     {
-        if (QuestMenu_GetSetQuestState(i, FLAG_GET_REWARD))
+        if (IsQuestRewardState(i))
         {
             q++;
         }
@@ -1150,15 +1145,14 @@ static u32 CountRewardQuests(void)
 
 static u32 CountCompletedQuests(void)
 {
-    u8 q = 0, i = 0;
-
-    u8 parentQuest = sStateDataPtr->parentQuest;
+    u32 q = 0;
 
     if (IsSubquestMode())
     {
-        for (i = 0; i < gMainQuests[parentQuest].numSubquests; i++)
+        u32 parentId = sStateDataPtr->parentId;
+        for (u32 i = 0; i < gMainQuests[parentId].numSubquests; i++)
         {
-            if (QuestMenu_GetSetSubquestState(parentQuest, FLAG_GET_COMPLETED, i))
+            if (IsSubquestCompletedState(parentId, i))
             {
                 q++;
             }
@@ -1166,9 +1160,9 @@ static u32 CountCompletedQuests(void)
     }
     else
     {
-        for (i = 0; i < QUEST_COUNT; i++)
+        for (u32 i = 0; i < QUEST_COUNT; i++)
         {
-            if (QuestMenu_GetSetQuestState(i, FLAG_GET_COMPLETED))
+            if (IsQuestCompletedState(i))
             {
                 q++;
             }
@@ -1180,12 +1174,13 @@ static u32 CountCompletedQuests(void)
 
 static u32 CountFavoriteQuests(void)
 {
-    u8 q = 0, i = 0, x = 0;
-    u8 mode = sStateDataPtr->filterMode % 10;
+    u32 q = 0, x = 0;
 
-    for (i = 0; i < QUEST_COUNT; i++)
+    for (u32 i = 0; i < QUEST_COUNT; i++)
     {
-        if (QuestMenu_GetSetQuestState(i, FLAG_GET_FAVORITE))
+        u32 mode = sStateDataPtr->filterMode % 10;
+
+        if (IsQuestFavoriteState(i))
         {
             if (QuestMenu_GetSetQuestState(i, mode))
             {
@@ -1206,40 +1201,40 @@ static u32 CountFavoriteQuests(void)
 
 }
 
-static void PopulateEmptyRow(u8 countQuest)
+static void PopulateEmptyRow(u32 questId)
 {
-    sQuestNamePointer = StringCopy(sQuestNameArray[countQuest], sText_Empty);
+    sQuestNamePointer = StringCopy(sQuestNameArray[questId], sText_Empty);
 }
 
-static void PrependQuestNumber(u8 countQuest)
+static void PrependQuestNumber(u32 questId)
 {
-    sQuestNamePointer = ConvertIntToDecimalStringN(sQuestNameArray[countQuest], countQuest + 1, STR_CONV_MODE_LEFT_ALIGN, 2);
+    sQuestNamePointer = ConvertIntToDecimalStringN(sQuestNameArray[questId], questId + 1, STR_CONV_MODE_LEFT_ALIGN, 2);
     sQuestNamePointer = StringAppend(sQuestNamePointer, sText_DotSpace);
 }
 
-static void SetFavoriteQuest(u8 countQuest)
+static void SetFavoriteQuest(u32 questId)
 {
-    sQuestNamePointer = StringAppend(sQuestNameArray[countQuest], sText_ColorGreen);
+    sQuestNamePointer = StringAppend(sQuestNameArray[questId], sText_ColorGreen);
 }
 
-static void PopulateQuestName(u8 countQuest)
+static void PopulateQuestName(u32 questId)
 {
-    if (QuestMenu_GetSetQuestState(countQuest, FLAG_GET_UNLOCKED))
+    if (IsQuestUnlocked(questId))
     {
-        sQuestNamePointer = StringAppend(sQuestNameArray[countQuest], gMainQuests[countQuest].name);
-        AddSubQuestButton(countQuest);
+        sQuestNamePointer = StringAppend(sQuestNameArray[questId], gMainQuests[questId].name);
+        AddSubQuestButton(questId);
     }
     else
     {
-        StringAppend(sQuestNameArray[countQuest], sText_Unk);
+        StringAppend(sQuestNameArray[questId], sText_Unk);
     }
 }
 
-static void PopulateSubquestName(u8 parentQuest, u8 countQuest)
+static void PopulateSubquestName(u32 parentId, u32 childId)
 {
-    if (IsSubquestCompletedState(countQuest))
+    if (IsSubquestCompletedState(parentId, childId))
     {
-        sQuestNamePointer = StringAppend(sQuestNamePointer, gMainQuests[parentQuest].subquests[countQuest].name);
+        sQuestNamePointer = StringAppend(sQuestNamePointer, gMainQuests[parentId].subquests[childId].name);
     }
     else
     {
@@ -1247,17 +1242,16 @@ static void PopulateSubquestName(u8 parentQuest, u8 countQuest)
     }
 }
 
-static void PopulateListRowNameAndId(u8 row, u8 countQuest)
+static void PopulateListRowNameAndId(u32 row, u32 questId)
 {
-    sListMenuItems[row].name = sQuestNameArray[countQuest];
-    sListMenuItems[row].id = countQuest;
+    sListMenuItems[row].name = sQuestNameArray[questId];
+    sListMenuItems[row].id = questId;
 }
 
-static bool32 DoesQuestHaveChildrenAndNotInactive(u16 itemId)
+static bool32 DoesQuestHaveChildrenAndNotInactive(u32 questId)
 {
-    if (gMainQuests[itemId].numSubquests != 0
-     && QuestMenu_GetSetQuestState(itemId, FLAG_GET_UNLOCKED)
-     && !QuestMenu_GetSetQuestState(itemId, FLAG_GET_INACTIVE))
+    if (gMainQuests[questId].numSubquests != 0
+     && IsQuestUnlocked(questId) && !IsQuestInactiveState(questId))
     {
         return TRUE;
     }
@@ -1267,13 +1261,12 @@ static bool32 DoesQuestHaveChildrenAndNotInactive(u16 itemId)
     }
 }
 
-static void AddSubQuestButton(u8 countQuest)
+static void AddSubQuestButton(u32 questId)
 {
-    if (DoesQuestHaveChildrenAndNotInactive(countQuest))
+    if (DoesQuestHaveChildrenAndNotInactive(questId))
     {
-        sQuestNamePointer = StringAppend(sQuestNameArray[countQuest], sText_SubQuestButton);
+        sQuestNamePointer = StringAppend(sQuestNameArray[questId], sText_SubQuestButton);
     }
-
 }
 
 static void QuestMenu_AddTextPrinterParameterized(u8 windowId, u8 fontId, const u8 *str, u8 x, u8 y, u8 letterSpacing, u8 lineSpacing, u8 speed, u8 colorIdx)
@@ -1304,13 +1297,11 @@ static void MoveCursorFunc(s32 questId, bool8 onInit, struct ListMenu *list)
 
 static void PlayCursorSound(bool32 firstRun)
 {
-    if (firstRun == FALSE)
-    {
+    if (!firstRun)
         PlaySE(SE_RG_BAG_CURSOR);
-    }
 }
 
-static void PrintDetailsForCancel()
+static void PrintDetailsForCancel(void)
 {
     FillWindowPixelBuffer(1, 0);
 
@@ -1320,7 +1311,7 @@ static void PrintDetailsForCancel()
     QuestMenu_CreateSprite(-1, sStateDataPtr->spriteIconSlot, ITEM);
 }
 
-static void GenerateAndPrintQuestDetails(s32 questId)
+static void GenerateAndPrintQuestDetails(u32 questId)
 {
     GenerateQuestLocation(questId);
     PrintQuestLocation(questId);
@@ -1328,7 +1319,7 @@ static void GenerateAndPrintQuestDetails(s32 questId)
     PrintQuestFlavorText(questId);
 }
 
-static void GenerateQuestLocation(s32 questId)
+static void GenerateQuestLocation(u32 questId)
 {
     if (!IsSubquestMode())
     {
@@ -1336,21 +1327,21 @@ static void GenerateQuestLocation(s32 questId)
     }
     else
     {
-        StringCopy(gStringVar2, gMainQuests[sStateDataPtr->parentQuest].subquests[questId].map);
+        StringCopy(gStringVar2, gMainQuests[sStateDataPtr->parentId].subquests[questId].map);
     }
 
     StringExpandPlaceholders(gStringVar4, sText_ShowLocation);
 }
 
-static void PrintQuestLocation(s32 questId)
+static void PrintQuestLocation(u32 questId)
 {
     FillWindowPixelBuffer(1, 0);
     QuestMenu_AddTextPrinterParameterized(1, 2, gStringVar4, 2, 3, 2, 0, 0, 4);
 }
 
-static void GenerateQuestFlavorText(s32 questId)
+static void GenerateQuestFlavorText(u32 questId)
 {
-    if (IsSubquestMode() == FALSE)
+    if (!IsSubquestMode())
     {
         if (IsQuestInactiveState(questId) == TRUE)
         {
@@ -1371,9 +1362,10 @@ static void GenerateQuestFlavorText(s32 questId)
     }
     else
     {
-        if (IsSubquestCompletedState(questId) == TRUE)
+        u32 parentId = sStateDataPtr->parentId;
+        if (IsSubquestCompletedState(parentId, questId) == TRUE)
         {
-            StringCopy(gStringVar1, gMainQuests[sStateDataPtr->parentQuest].subquests[questId].desc);
+            StringCopy(gStringVar1, gMainQuests[parentId].subquests[questId].desc);
         }
         else
         {
@@ -1384,77 +1376,62 @@ static void GenerateQuestFlavorText(s32 questId)
     StringExpandPlaceholders(gStringVar3, gStringVar1);
 }
 
-static void UpdateQuestFlavorText(s32 questId)
+static void UpdateQuestFlavorText(u32 questId)
 {
     StringCopy(gStringVar1, gMainQuests[questId].desc);
 }
 
-static void PrintQuestFlavorText(s32 questId)
+static void PrintQuestFlavorText(u32 questId)
 {
     QuestMenu_AddTextPrinterParameterized(1, 2, gStringVar3, 40, 19, 5, 0, 0, 4);
 }
 
-static bool32 IsSubquestCompletedState(s32 questId)
+void SetQuestUnlocked(u32 questId)
 {
-    if (QuestMenu_GetSetSubquestState(sStateDataPtr->parentQuest, FLAG_GET_COMPLETED, questId))
-    {
-        return TRUE;
-    }
-    else
-    {
-        return FALSE;
-    }
+    if (!IsQuestUnlocked(questId))
+        QuestMenu_GetSetQuestState(questId, FLAG_SET_UNLOCKED);
 }
 
-bool32 IsQuestRewardState(s32 questId)
+void SetQuestActiveState(u32 questId)
 {
-    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_REWARD))
-    {
-        return TRUE;
-    }
-    else
-    {
-        return FALSE;
-    }
+    if (!IsQuestActiveState(questId))
+        QuestMenu_GetSetQuestState(questId, FLAG_SET_ACTIVE);
 }
 
-static bool32 IsQuestInactiveState(s32 questId)
+void SetQuestInactiveState(u32 questId)
 {
-    if (!QuestMenu_GetSetQuestState(questId, FLAG_GET_ACTIVE))
-    {
-        return TRUE;
-    }
-    else
-    {
-        return FALSE;
-    }
+    if (!IsQuestInactiveState(questId))
+        QuestMenu_GetSetQuestState(questId, FLAG_SET_INACTIVE);
 }
 
-static bool32 IsQuestActiveState(s32 questId)
+void SetQuestRewardState(u32 questId)
 {
-    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_ACTIVE))
-    {
-        return TRUE;
-    }
-    else
-    {
-        return FALSE;
-    }
+    if (!IsQuestRewardState(questId))
+        QuestMenu_GetSetQuestState(questId, FLAG_SET_REWARD);
 }
 
-static bool32 IsQuestCompletedState(s32 questId)
+void SetQuestCompletedState(u32 questId)
 {
-    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_COMPLETED))
-    {
-        return TRUE;
-    }
-    else
-    {
-        return FALSE;
-    }
+    if (!IsQuestCompletedState(questId))
+        QuestMenu_GetSetQuestState(questId, FLAG_SET_COMPLETED);
 }
 
-static bool32 UNUSED IsQuestUnlocked(s32 questId)
+void SetQuestFavoriteState(u32 questId)
+{
+    if (!IsQuestFavoriteState(questId))
+        QuestMenu_GetSetQuestState(questId, FLAG_SET_FAVORITE);
+}
+
+void SetSubquestCompletedState(u32 parentId, u32 childId)
+{
+    if (!IsSubquestCompletedState(parentId, childId))
+        QuestMenu_GetSetSubquestState(parentId, childId, FLAG_SET_COMPLETED);
+
+    if (AreAllSubquestsComplete(parentId))
+        SetQuestRewardState(parentId);
+}
+
+bool32 IsQuestUnlocked(u32 questId)
 {
     if (QuestMenu_GetSetQuestState(questId, FLAG_GET_UNLOCKED))
     {
@@ -1466,24 +1443,145 @@ static bool32 UNUSED IsQuestUnlocked(s32 questId)
     }
 }
 
-static void DetermineSpriteType(s32 questId)
+bool32 IsQuestActiveState(u32 questId)
 {
-    u16 spriteId;
-    u8 spriteType;
+    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_ACTIVE))
+    {
+        return TRUE;
+    }
+    else
+    {
+        return FALSE;
+    }
+}
 
-    if (IsSubquestMode() == FALSE)
+bool32 IsQuestInactiveState(u32 questId)
+{
+    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_INACTIVE))
+    {
+        return TRUE;
+    }
+    else
+    {
+        return FALSE;
+    }
+}
+
+bool32 IsQuestRewardState(u32 questId)
+{
+    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_REWARD))
+    {
+        return TRUE;
+    }
+    else
+    {
+        return FALSE;
+    }
+}
+
+bool32 IsQuestCompletedState(u32 questId)
+{
+    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_COMPLETED))
+    {
+        return TRUE;
+    }
+    else
+    {
+        return FALSE;
+    }
+}
+
+bool32 IsQuestFavoriteState(u32 questId)
+{
+    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_FAVORITE))
+    {
+        return TRUE;
+    }
+    else
+    {
+        return FALSE;
+    }
+}
+
+bool32 IsSubquestCompletedState(u32 parentId, u32 childId)
+{
+    if (QuestMenu_GetSetSubquestState(parentId, childId, FLAG_GET_COMPLETED))
+    {
+        return TRUE;
+    }
+    else
+    {
+        return FALSE;
+    }
+}
+
+void RemoveQuestActiveState(u32 questId)
+{
+    if (IsQuestActiveState(questId))
+        QuestMenu_GetSetQuestState(questId, FLAG_REMOVE_ACTIVE);
+}
+
+void RemoveQuestRewardState(u32 questId)
+{
+    if (IsQuestRewardState(questId))
+        QuestMenu_GetSetQuestState(questId, FLAG_REMOVE_REWARD);
+}
+
+void RemoveQuestFavoriteState(u32 questId)
+{
+    if (IsQuestFavoriteState(questId))
+        QuestMenu_GetSetQuestState(questId, FLAG_REMOVE_FAVORITE);
+}
+
+u32 CountCompletedSubquests(u32 questId)
+{
+    u32 n = gMainQuests[questId].numSubquests;
+
+    if (n == 0) // No subquests
+        return NO_SUBQUESTS;
+
+    u32 count = 0;
+
+    for (u32 i = 0; i < n; i++)
+    {
+        if (IsSubquestCompletedState(questId, i))
+            count++;
+    }
+
+    return count;
+}
+
+bool32 AreAllSubquestsComplete(u32 questId)
+{
+    u32 n = gMainQuests[questId].numSubquests;
+
+    if (n == 0
+     && (IsQuestCompletedState(questId) || IsQuestRewardState(questId)))
+        return TRUE;
+
+    if (n == CountCompletedSubquests(questId))
+        return TRUE;
+
+    return FALSE;
+}
+
+static void DetermineSpriteType(u32 questId)
+{
+    u32 spriteId;
+    u32 spriteType;
+
+    if (!IsSubquestMode())
     {
         spriteId = gMainQuests[questId].sprite;
         spriteType = gMainQuests[questId].spritetype;
 
         QuestMenu_CreateSprite(spriteId, sStateDataPtr->spriteIconSlot, spriteType);
     }
-    else if (IsSubquestCompletedState(questId) == TRUE)
+    else if (IsSubquestCompletedState(sStateDataPtr->parentId, questId) == TRUE)
     {
-        spriteId =
-              gMainQuests[sStateDataPtr->parentQuest].subquests[questId].sprite;
-        spriteType =
-              gMainQuests[sStateDataPtr->parentQuest].subquests[questId].spritetype;
+        spriteId = gMainQuests[sStateDataPtr->parentId].subquests[questId].sprite;
+        spriteType = gMainQuests[sStateDataPtr->parentId].subquests[questId].spritetype;
+
         QuestMenu_CreateSprite(spriteId, sStateDataPtr->spriteIconSlot, spriteType);
     }
     else
@@ -1494,10 +1592,10 @@ static void DetermineSpriteType(s32 questId)
     sStateDataPtr->spriteIconSlot ^= 1;
 }
 
-static void QuestMenu_CreateSprite(u16 itemId, u8 idx, u8 spriteType)
+static void QuestMenu_CreateSprite(u32 questId, u32 idx, u32 spriteType)
 {
     u8 *ptr = &sItemMenuIconSpriteIds[10];
-    u8 spriteId = 0xFF;
+    u32 spriteId = 0xFF;
 
     if (ptr[idx] == 0xFF)
     {
@@ -1507,14 +1605,14 @@ static void QuestMenu_CreateSprite(u16 itemId, u8 idx, u8 spriteType)
         switch (spriteType)
         {
         case OBJECT:
-            spriteId = CreateObjectGraphicsSprite(itemId, SpriteCallbackDummy, 20, 132, 0);
+            spriteId = CreateObjectGraphicsSprite(questId, SpriteCallbackDummy, 20, 132, 0);
             break;
         case ITEM:
-            spriteId = AddItemIconSprite(102 + idx, 102 + idx, itemId);
+            spriteId = AddItemIconSprite(102 + idx, 102 + idx, questId);
             break;
         case PKMN:
             LoadMonIconPalettes();
-            spriteId = CreateMonIcon(itemId, SpriteCallbackDummy, 20, 132, 0, 1);
+            spriteId = CreateMonIcon(questId, SpriteCallbackDummy, 20, 132, 0, 1);
             break;
         default:
             break;
@@ -1538,22 +1636,19 @@ static void QuestMenu_CreateSprite(u16 itemId, u8 idx, u8 spriteType)
 
 static void ResetSpriteState(void)
 {
-    u16 i;
-
-    for (i = 0; i < NELEMS(sItemMenuIconSpriteIds); i++)
+    for (u32 i = 0; i < NELEMS(sItemMenuIconSpriteIds); i++)
     {
         sItemMenuIconSpriteIds[i] = 0xFF;
     }
 }
 
-static void QuestMenu_DestroySprite(u8 idx)
+static void QuestMenu_DestroySprite(u32 idx)
 {
     u8 *ptr = &sItemMenuIconSpriteIds[10];
 
     if (ptr[idx] != 0xFF)
     {
-        u16 palTag = GetSpritePaletteTagByPaletteNum(
-                           gSprites[ptr[idx]].oam.paletteNum);
+        u32 palTag = GetSpritePaletteTagByPaletteNum(gSprites[ptr[idx]].oam.paletteNum);
         DestroySprite(&gSprites[ptr[idx]]);
         ptr[idx] = 0xFF;
 
@@ -1570,7 +1665,7 @@ static void QuestMenu_DestroySprite(u8 idx)
 
 static void GenerateStateAndPrint(u8 windowId, u32 questId, u8 y)
 {
-    u8 colorIndex;
+    u32 colorIndex;
 
     if (questId != LIST_CANCEL)
     {
@@ -1587,13 +1682,13 @@ static void GenerateStateAndPrint(u8 windowId, u32 questId, u8 y)
     }
 }
 
-static u32 GenerateSubquestState(u8 questId)
+static u32 GenerateSubquestState(u32 questId)
 {
-    u8 parentQuest = sStateDataPtr->parentQuest;
+    u32 parentId = sStateDataPtr->parentId;
 
-    if (QuestMenu_GetSetSubquestState(parentQuest, FLAG_GET_COMPLETED, questId))
+    if (IsSubquestCompletedState(parentId, questId))
     {
-        StringCopy(gStringVar4, gMainQuests[parentQuest].subquests[questId].type);
+        StringCopy(gStringVar4, gMainQuests[parentId].subquests[questId].type);
     }
     else
     {
@@ -1603,32 +1698,29 @@ static u32 GenerateSubquestState(u8 questId)
     return 2;
 }
 
-static u32 GenerateQuestState(u8 questId)
+static u32 GenerateQuestState(u32 questId)
 {
-    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_COMPLETED))
+    if (IsQuestCompletedState(questId))
     {
         StringCopy(gStringVar4, sText_Complete);
         return 2;
     }
-    else if (QuestMenu_GetSetQuestState(questId, FLAG_GET_REWARD))
+    if (IsQuestRewardState(questId))
     {
         StringCopy(gStringVar4, sText_Reward);
         return 1;
     }
-    else if (QuestMenu_GetSetQuestState(questId, FLAG_GET_ACTIVE))
+    if (IsQuestActiveState(questId))
     {
         StringCopy(gStringVar4, sText_Active);
         return 3;
     }
-    else
-    {
-        StringCopy(gStringVar4, sText_Empty);
-    }
 
+    StringCopy(gStringVar4, sText_Empty);
     return 0;
 }
 
-static void PrintQuestState(u8 windowId, u8 y, u8 colorIndex)
+static void PrintQuestState(u32 windowId, u32 y, u32 colorIndex)
 {
     QuestMenu_AddTextPrinterParameterized(windowId, 0, gStringVar4, 200, y, 0, 0, 0xFF, colorIndex);
 }
@@ -1655,8 +1747,8 @@ static void GenerateDenominatorNumQuests(void)
 
 static void GenerateNumeratorNumQuests(void)
 {
-    u8 mode = sStateDataPtr->filterMode % 10;
-    u8 parentQuest = sStateDataPtr->parentQuest;
+    u32 mode = sStateDataPtr->filterMode % 10;
+    u32 parentId = sStateDataPtr->parentId;
 
     switch (mode)
     {
@@ -1679,15 +1771,15 @@ static void GenerateNumeratorNumQuests(void)
 
     if (IsSubquestMode())
     {
-        ConvertIntToDecimalStringN(gStringVar2, gMainQuests[parentQuest].numSubquests, STR_CONV_MODE_LEFT_ALIGN, 6);
+        ConvertIntToDecimalStringN(gStringVar2, gMainQuests[parentId].numSubquests, STR_CONV_MODE_LEFT_ALIGN, 6);
         ConvertIntToDecimalStringN(gStringVar1, CountCompletedQuests(), STR_CONV_MODE_LEFT_ALIGN, 6);
     }
 }
 
 static void GenerateMenuContext(void)
 {
-    u8 mode = sStateDataPtr->filterMode % 10;
-    u8 parentQuest = sStateDataPtr->parentQuest;
+    u32 mode = sStateDataPtr->filterMode % 10;
+    u32 parentId = sStateDataPtr->parentId;
 
     switch (mode)
     {
@@ -1714,7 +1806,7 @@ static void GenerateMenuContext(void)
     }
     if (IsSubquestMode())
     {
-        sQuestNamePointer = StringCopy(sQuestNameArray[QUEST_ARRAY_COUNT], gMainQuests[parentQuest].name);
+        sQuestNamePointer = StringCopy(sQuestNameArray[QUEST_ARRAY_COUNT], gMainQuests[parentId].name);
 
     }
 }
@@ -1741,8 +1833,6 @@ static void Task_Main(u8 taskId)
     s16 *data = gTasks[taskId].data;
     s32 input = ListMenu_ProcessInput(data[0]);
 
-    u8 selectedQuestId = sListMenuItems[GetCursorPosition()].id;
-
     if (!gPaletteFade.active)
     {
         ListMenuGetScrollAndRow(data[0], &sListMenuState.scroll, &sListMenuState.row);
@@ -1760,7 +1850,8 @@ static void Task_Main(u8 taskId)
             }
             if (JOY_NEW(SELECT_BUTTON))
             {
-                ToggleFavoriteAndCleanUp(taskId, selectedQuestId);
+                u32 questId = sListMenuItems[GetCursorPosition()].id;
+                ToggleFavoriteAndCleanUp(taskId, questId);
             }
             break;
 
@@ -1785,15 +1876,15 @@ static void Task_Main(u8 taskId)
     }
 }
 
-static void ManageFavorites(u8 selectedQuestId)
+static void ManageFavorites(u32 questId)
 {
-    if (QuestMenu_GetSetQuestState(selectedQuestId, FLAG_GET_FAVORITE))
+    if (IsQuestFavoriteState(questId))
     {
-        QuestMenu_GetSetQuestState(selectedQuestId, FLAG_REMOVE_FAVORITE);
+        QuestMenu_GetSetQuestState(questId, FLAG_REMOVE_FAVORITE);
     }
     else
     {
-        QuestMenu_GetSetQuestState(selectedQuestId, FLAG_SET_FAVORITE);
+        QuestMenu_GetSetQuestState(questId, FLAG_SET_FAVORITE);
     }
 }
 
@@ -1843,14 +1934,14 @@ static void QuestMenu_RemoveScrollIndicatorArrowPair(void)
     }
 }
 
-static void EnterSubquestModeAndCleanUp(u8 taskId, s16 *data, s32 input)
+static void EnterSubquestModeAndCleanUp(u8 taskId, s16 *data, u32 questId)
 {
-    if (DoesQuestHaveChildrenAndNotInactive(input))
+    if (DoesQuestHaveChildrenAndNotInactive(questId))
     {
         PrepareFadeOut(taskId);
 
         PlaySE(SE_SELECT);
-        sStateDataPtr->parentQuest = input;
+        sStateDataPtr->parentId = questId;
         sStateDataPtr->filterMode = ManageMode(SUB);
         SaveScrollAndRow(data);
         gTasks[taskId].func = Task_FadeOut;
@@ -1877,21 +1968,21 @@ static void ToggleAlphaModeAndCleanUp(u8 taskId)
     }
 }
 
-static void ToggleFavoriteAndCleanUp(u8 taskId, u8 selectedQuestId)
+static void ToggleFavoriteAndCleanUp(u8 taskId, u32 questId)
 {
     if (!IsSubquestMode()
-     && !CheckSelectedIsCancel(selectedQuestId))
+     && !CheckSelectedIsCancel(questId))
     {
         PlaySE(SE_SELECT);
-        ManageFavorites(selectedQuestId);
+        ManageFavorites(questId);
         sStateDataPtr->restoreCursor = FALSE;
         Task_QuestMenuCleanUp(taskId);
     }
 }
 
-static bool32 CheckSelectedIsCancel(u8 selectedQuestId)
+static bool32 CheckSelectedIsCancel(u32 questId)
 {
-    if (selectedQuestId == (0xFF - 1))
+    if (questId == (0xFF - 1))
     {
         return TRUE;
     }
@@ -1910,7 +2001,7 @@ static void ReturnFromSubquestAndCleanUp(u8 taskId)
     gTasks[taskId].func = Task_FadeOut;
 }
 
-static void SetGpuRegBaseForFade()
+static void SetGpuRegBaseForFade(void)
 {
     // Sets the GPU registers to prepare for a hardware fade
     SetGpuReg(REG_OFFSET_BLDCNT, (BLDCNT_TGT1_OBJ | BLDCNT_TGT1_BG0 | BLDCNT_TGT2_BG1 | BLDCNT_EFFECT_BLEND)); // Blend Sprites and BG0 into BG1
@@ -1920,7 +2011,7 @@ static void SetGpuRegBaseForFade()
 #define MAX_FADE_INTENSITY 16
 #define MIN_FADE_INTENSITY 0
 
-static void InitFadeVariables(u8 taskId, u8 blendWeight, u8 frameDelay, u8 frameTimerBase, u8 delta)
+static void InitFadeVariables(u8 taskId, u32 blendWeight, u32 frameDelay, u32 frameTimerBase, u32 delta)
 {
     gTasks[taskId].data[1] = blendWeight;
     gTasks[taskId].data[2] = frameDelay;
@@ -2021,26 +2112,20 @@ static void FadeAndBail(void)
     SetMainCallback2(MainCB);
 }
 
-#define try_free(ptr) ({        \
-        void ** ptr__ = (void **)&(ptr);   \
-        if (*ptr__ != NULL)                \
-            Free(*ptr__);                  \
-    })
-
 static void FreeResources(void)
 {
     int i;
 
-    try_free(sStateDataPtr);
-    try_free(sBg1TilemapBuffer);
-    try_free(sListMenuItems);
+    TRY_FREE_AND_SET_NULL(sStateDataPtr);
+    TRY_FREE_AND_SET_NULL(sBg1TilemapBuffer);
+    TRY_FREE_AND_SET_NULL(sListMenuItems);
 
     for (i = QUEST_ARRAY_COUNT; i > -1; i--)
     {
-        try_free(sQuestNameArray[i]);
+        TRY_FREE_AND_SET_NULL(sQuestNameArray[i]);
     }
 
-    try_free(sQuestNameArray);
+    TRY_FREE_AND_SET_NULL(sQuestNameArray);
     FreeAllWindowBuffers();
 }
 
@@ -2089,12 +2174,12 @@ void Task_QuestMenu_OpenFromStartMenu(u8 taskId)
     }
 }
 
-void QuestMenu_CopyQuestName(u8 *dst, u8 questId)
+void QuestMenu_CopyQuestName(u8 *dst, u32 questId)
 {
     StringCopy(dst, gMainQuests[questId].name);
 }
 
-void QuestMenu_CopySubquestName(u8 *dst, u8 parentId, u8 childId)
+void QuestMenu_CopySubquestName(u8 *dst, u32 parentId, u32 childId)
 {
     StringCopy(dst, gMainQuests[parentId].subquests[childId].name);
 }
@@ -2117,13 +2202,13 @@ u32 GetQuestIconForObjectEvent(struct ObjectEvent *objectEvent)
     if (questId >= QUEST_COUNT)
         return QUEST_NO_ICON;
 
-    u8 icon = QUEST_OFFER_ICON;
+    u32 icon = QUEST_OFFER_ICON;
 
-    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_COMPLETED))
+    if (IsQuestCompletedState(questId))
         icon = QUEST_NO_ICON;
-    else if (QuestMenu_GetSetQuestState(questId, FLAG_GET_REWARD))
+    else if (IsQuestRewardState(questId))
         icon = QUEST_REWARD_ICON;
-    else if (QuestMenu_GetSetQuestState(questId, FLAG_GET_ACTIVE))
+    else if (IsQuestActiveState(questId))
         icon = QUEST_ACTIVE_ICON;
 
     return icon;

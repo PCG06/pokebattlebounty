@@ -95,6 +95,12 @@
     },
     "getqueststate": {
       "var_name": "VAR_RESULT"
+    },
+    "issubquestcomplete": {
+      "var_name": "VAR_RESULT"
+    },
+    "getcompletedsubquestscount": {
+      "var_name": "VAR_RESULT"
     }
   }
 }
