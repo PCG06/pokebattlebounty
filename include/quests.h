@@ -6,24 +6,24 @@
 struct SubQuest
 {
     const u8 id;
-	const u8 *name;
-	const u8 *desc;
-	const u8 *map;
-	const u16 sprite;
+    const u8 *name;
+    const u8 *desc;
+    const u8 *map;
+    const u16 sprite;
     const u8 spritetype;
     const u8 *type;
 };
 
 struct MainQuest
 {
-	const u8 *name;
-	const u8 *desc;
-	const u8 *donedesc;
-	const u8 *map;
-	const u16 sprite;
+    const u8 *name;
+    const u8 *desc;
+    const u8 *donedesc;
+    const u8 *map;
+    const u16 sprite;
     const u8 spritetype;
-	const struct SubQuest *subquests;
-	const u8 numSubquests;
+    const struct SubQuest *subquests;
+    const u8 numSubquests;
 };
 
 extern const struct MainQuest gMainQuests[];
