@@ -61,6 +61,11 @@ void RemoveQuestFavoriteState(u32 questId);
 u32 GetSubquestCountFromQuest(u32 questId);
 u32 CountCompletedSubquests(u32 questId);
 
+void Debug_SetAllQuestsUnlocked(void);
+void Debug_SetAllQuestsActiveState(void);
+void Debug_SetAllQuestsRewardState(void);
+void Debug_SetAllQuestsCompletedState(void);
+
 // quest icons
 u32 GetQuestIconForObjectEvent(struct ObjectEvent *);
 void HandleQuestIconForSingleObjectEvent(struct ObjectEvent*);

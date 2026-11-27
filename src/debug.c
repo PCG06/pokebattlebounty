@@ -42,6 +42,7 @@
 #include "pokemon.h"
 #include "pokemon_icon.h"
 #include "pokemon_storage_system.h"
+#include "quests.h"
 #include "quickstart.h"
 #include "random.h"
 #include "random_mon_generation.h"
@@ -294,6 +295,17 @@ static void DebugAction_Util_Fly(u8 taskId);
 static void DebugAction_Util_WatchCredits(u8 taskId);
 static void DebugAction_Util_CheatStart(u8 taskId);
 
+static void DebugAction_Quest_UnlockAll(u8 taskId);
+static void DebugAction_Quest_StartAll(u8 taskId);
+static void DebugAction_Quest_RewardAll(u8 taskId);
+static void DebugAction_Quest_CompleteAll(u8 taskId);
+static void DebugAction_Quest_ResetAll(u8 taskId);
+static void DebugAction_Quest_Specific_Unlock(u8 taskId);
+static void DebugAction_Quest_Specific_Start(u8 taskId);
+static void DebugAction_Quest_Specific_Reset(u8 taskId);
+static void DebugAction_Quest_Specific_Reward(u8 taskId);
+static void DebugAction_Quest_Specific_Complete(u8 taskId);
+
 static void DebugAction_TimeMenu_ChangeTimeOfDay(u8 taskId);
 static void DebugAction_TimeMenu_ChangeWeekdays(u8 taskId);
 static void DebugAction_TimeMenu_RedoDailyEvents(u8 taskId);
@@ -445,6 +457,7 @@ static const struct DebugSelection sTrainerFromMapSelection;
 static const struct DebugSelection sTrainer1Selection;
 static const struct DebugSelection sTrainer2Selection;
 static const struct DebugSelection sPartnerSelection;
+static const struct DebugSelection sSpecificQuestSelection;
 
 #include "data/map_group_count.h"
 
@@ -594,6 +607,27 @@ static const struct DebugMenuOption sDebugMenu_Actions_FollowerNPCMenu[] =
     { NULL }
 };
 
+static const struct DebugMenuOption sDebugMenu_Actions_SpecificQuest[] =
+{
+    { COMPOUND_STRING("Unlock"),          DebugAction_Quest_Specific_Unlock },
+    { COMPOUND_STRING("Set active"),      DebugAction_Quest_Specific_Start },
+    { COMPOUND_STRING("Set inactive"),    DebugAction_Quest_Specific_Reset },
+    { COMPOUND_STRING("Set reward"),      DebugAction_Quest_Specific_Reward },
+    { COMPOUND_STRING("Set completed"),   DebugAction_Quest_Specific_Complete },
+    { NULL }
+};
+
+static const struct DebugMenuOption Debug_EventScript_QuestMenu[] =
+{
+    { COMPOUND_STRING("Specific quest…"),    DebugAction_Selection_Init, &sSpecificQuestSelection },
+    { COMPOUND_STRING("Unlock all quests"),  DebugAction_Quest_UnlockAll },
+    { COMPOUND_STRING("Start all quests"),   DebugAction_Quest_StartAll },
+    { COMPOUND_STRING("Reward all quests"),  DebugAction_Quest_RewardAll },
+    { COMPOUND_STRING("Complete all quests"),DebugAction_Quest_CompleteAll },
+    { COMPOUND_STRING("Reset all quests"),   DebugAction_Quest_ResetAll },
+    { NULL }
+};
+
 static const struct DebugMenuOption sDebugMenu_Actions_Utilities[] =
 {
     { COMPOUND_STRING("Fly to map…"),               DebugAction_Util_Fly },
@@ -606,6 +640,7 @@ static const struct DebugMenuOption sDebugMenu_Actions_Utilities[] =
     { COMPOUND_STRING("Berry Functions…"),          DebugAction_OpenSubMenu, sDebugMenu_Actions_BerryFunctions },
     { COMPOUND_STRING("EWRAM Counters…"),           DebugAction_ExecuteScript, Debug_EventScript_EWRAMCounters },
     { COMPOUND_STRING("Follower NPC…"),             DebugAction_OpenSubMenu, sDebugMenu_Actions_FollowerNPCMenu },
+    { COMPOUND_STRING("Quest menu…"),               DebugAction_OpenSubMenu, Debug_EventScript_QuestMenu },
     { COMPOUND_STRING("Test Species Randomizer"),   DebugAction_Selection_Init, &sSpeciesGeneratorSelection },
     { COMPOUND_STRING("Test Item Randomizer"),      DebugAction_Selection_Init, &sItemGeneratorSelection },
     { COMPOUND_STRING("Wally Tutorial"),            DebugAction_ExecuteScript, Debug_EventScript_WallyTutorial },
@@ -1333,6 +1368,12 @@ static void DebugSelectionStep_ReturnToUtilMenu(u8 taskId)
 {
     Debug_RemoveCallbackMenu();
     DebugAction_OpenSubMenu(taskId, sDebugMenu_Actions_Utilities);
+}
+
+static void DebugSelectionStep_ReturnToQuestMenu(u8 taskId)
+{
+    Debug_RemoveCallbackMenu();
+    DebugAction_OpenSubMenu(taskId, Debug_EventScript_QuestMenu);
 }
 
 static void DebugSelectionStep_ReturnToOutbreakMenu(u8 taskId)
@@ -3224,6 +3265,153 @@ static const struct DebugSelection sGiveItemSelection = {
     .steps = {&sItemSelectionStep, &sQuantitySelectionStep},
     .maxSteps = 2,
 };
+
+static void Debug_DisplayQuestIcon(u8 taskId, u32 questId)
+{
+    u32 sprite = gMainQuests[questId].sprite;
+
+    switch (gMainQuests[questId].spritetype)
+    {
+    case ITEM:
+        Debug_DisplayItemIcon(taskId, sprite);
+        break;
+    case OBJECT:
+    {
+        DestroyDebugIcon(taskId);
+        u32 spriteId = CreateObjectGraphicsSpriteWithTag(sprite, SpriteCallbackDummy, DEBUG_NUMBER_ICON_X, DEBUG_NUMBER_ICON_Y, 4, DEBUG_ICON_TAG);
+        gTasks[taskId].tSpriteId = spriteId;
+        StartSpriteAnim(&gSprites[spriteId], ANIM_STD_GO_SOUTH);
+        gSprites[spriteId].oam.priority = 0;
+        gSprites[spriteId].oam.paletteNum = LoadObjectEventPaletteCopy(gSprites[spriteId].template->paletteTag, DEBUG_ICON_TAG);
+        break;
+    }
+    case PKMN:
+        Debug_ResetInputDisplayMonIcon(taskId, sprite);
+        break;
+    default:
+        DestroyDebugIcon(taskId);
+        break;
+    }
+}
+
+static void DebugSelectionStep_UpdateQuest(u8 taskId, u8 digits, u32 min, u32 max)
+{
+    u32 questId = gTasks[taskId].tInput;
+    Debug_DisplayQuestIcon(taskId, questId);
+    ConvertIntToDecimalStringN(gStringVar2, questId + 1, STR_CONV_MODE_LEADING_ZEROS, digits);
+    QuestMenu_CopyQuestName(gStringVar3, questId);
+    StringExpandPlaceholders(gStringVar1, COMPOUND_STRING("Quest {STR_VAR_2}: {STR_VAR_3}"));
+    u8 *end = StringCopy(gStringVar2, gMainQuests[questId].name);
+    WrapFontIdToFit(gStringVar2, end, DEBUG_MENU_FONT, WindowWidthPx(gTasks[taskId].tSubWindowId));
+    StringCopy(gStringVar3, COMPOUND_STRING(""));
+    DebugNativeStep_PrintWindowSelection(taskId);
+}
+
+static bool32 DebugSelection_SpecificQuest_OnComplete(u8 taskId)
+{
+    sDebugMenuListData->data[0] = DebugSelection_GetData(taskId, 0);
+    DebugAction_OpenSubMenu(taskId, sDebugMenu_Actions_SpecificQuest);
+    return TRUE;
+}
+
+static const struct DebugSelectionStep sQuestSelectionStep = {
+    .stepUpdate = DebugSelectionStep_UpdateQuest,
+    .stepConfirm = DebugSelectionStep_GenericInputConfirm,
+    .minValue = 0,
+    .maxValue = QUEST_COUNT - 1,
+    .digits = 2
+};
+
+static const struct DebugSelection sSpecificQuestSelection = {
+    .onInit = Debug_CreateInputDisplayWindow,
+    .onCancel = DebugSelectionStep_ReturnToQuestMenu,
+    .onComplete = DebugSelection_SpecificQuest_OnComplete,
+    .steps = {&sQuestSelectionStep},
+    .maxSteps = 1,
+};
+
+static void DebugAction_Quest_UnlockAll(u8 taskId)
+{
+    Debug_SetAllQuestsUnlocked();
+    PlaySE(SE_SUCCESS);
+}
+
+static void DebugAction_Quest_StartAll(u8 taskId)
+{
+    Debug_SetAllQuestsActiveState();
+    PlaySE(SE_SUCCESS);
+}
+
+static void DebugAction_Quest_RewardAll(u8 taskId)
+{
+    Debug_SetAllQuestsRewardState();
+    PlaySE(SE_SUCCESS);
+}
+
+static void DebugAction_Quest_CompleteAll(u8 taskId)
+{
+    Debug_SetAllQuestsCompletedState();
+    PlaySE(SE_SUCCESS);
+}
+
+static void DebugAction_Quest_ResetAll(u8 taskId)
+{
+    QuestMenu_ResetMenuSaveData();
+    PlaySE(SE_SUCCESS);
+}
+
+static void DebugAction_Quest_Specific_Unlock(u8 taskId)
+{
+    SetQuestUnlocked(sDebugMenuListData->data[0]);
+    PlaySE(SE_SUCCESS);
+}
+
+static void DebugAction_Quest_Specific_Start(u8 taskId)
+{
+    u32 questId = sDebugMenuListData->data[0];
+
+    SetQuestUnlocked(questId);
+    SetQuestActiveState(questId);
+    PlaySE(SE_SUCCESS);
+}
+
+static void DebugAction_Quest_Specific_Reset(u8 taskId)
+{
+    u32 questId = sDebugMenuListData->data[0];
+
+    SetQuestUnlocked(questId);
+    SetQuestInactiveState(questId);
+    PlaySE(SE_SUCCESS);
+}
+
+static void DebugAction_Quest_Specific_Reward(u8 taskId)
+{
+    u32 questId = sDebugMenuListData->data[0];
+
+    SetQuestUnlocked(questId);
+    SetQuestActiveState(questId);
+
+    for (u32 i = 0; i < gMainQuests[questId].numSubquests; i++)
+        SetSubquestCompletedState(questId, i);
+
+    SetQuestRewardState(questId);
+    PlaySE(SE_SUCCESS);
+}
+
+static void DebugAction_Quest_Specific_Complete(u8 taskId)
+{
+    u32 questId = sDebugMenuListData->data[0];
+
+    SetQuestUnlocked(questId);
+    SetQuestActiveState(questId);
+
+    for (u32 i = 0; i < gMainQuests[questId].numSubquests; i++)
+        SetSubquestCompletedState(questId, i);
+
+    SetQuestRewardState(questId);
+    SetQuestCompletedState(questId);
+    PlaySE(SE_SUCCESS);
+}
 
 static bool32 DebugSelection_GiveSimplePokemon_OnComplete(u8 taskId)
 {

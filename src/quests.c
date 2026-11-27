@@ -1433,86 +1433,37 @@ void SetSubquestCompletedState(u32 parentId, u32 childId)
 
 bool32 IsQuestUnlocked(u32 questId)
 {
-    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_UNLOCKED))
-    {
-        return TRUE;
-    }
-    else
-    {
-        return FALSE;
-    }
+    return (QuestMenu_GetSetQuestState(questId, FLAG_GET_UNLOCKED) > 0);
 }
 
 bool32 IsQuestActiveState(u32 questId)
 {
-    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_ACTIVE))
-    {
-        return TRUE;
-    }
-    else
-    {
-        return FALSE;
-    }
+    return (QuestMenu_GetSetQuestState(questId, FLAG_GET_ACTIVE) > 0);
 }
 
 bool32 IsQuestInactiveState(u32 questId)
 {
-    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_INACTIVE))
-    {
-        return TRUE;
-    }
-    else
-    {
-        return FALSE;
-    }
+    return (QuestMenu_GetSetQuestState(questId, FLAG_GET_INACTIVE) > 0);
 }
 
 bool32 IsQuestRewardState(u32 questId)
 {
-    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_REWARD))
-    {
-        return TRUE;
-    }
-    else
-    {
-        return FALSE;
-    }
+    return (QuestMenu_GetSetQuestState(questId, FLAG_GET_REWARD) > 0);
 }
 
 bool32 IsQuestCompletedState(u32 questId)
 {
-    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_COMPLETED))
-    {
-        return TRUE;
-    }
-    else
-    {
-        return FALSE;
-    }
+    return (QuestMenu_GetSetQuestState(questId, FLAG_GET_COMPLETED) > 0);
 }
 
 bool32 IsQuestFavoriteState(u32 questId)
 {
-    if (QuestMenu_GetSetQuestState(questId, FLAG_GET_FAVORITE))
-    {
-        return TRUE;
-    }
-    else
-    {
-        return FALSE;
-    }
+    return (QuestMenu_GetSetQuestState(questId, FLAG_GET_FAVORITE) > 0);
 }
 
 bool32 IsSubquestCompletedState(u32 parentId, u32 childId)
 {
-    if (QuestMenu_GetSetSubquestState(parentId, childId, FLAG_GET_COMPLETED))
-    {
-        return TRUE;
-    }
-    else
-    {
-        return FALSE;
-    }
+    return (QuestMenu_GetSetSubquestState(parentId, childId, FLAG_GET_COMPLETED) > 0);
 }
 
 void RemoveQuestActiveState(u32 questId)
@@ -2188,6 +2139,58 @@ void QuestMenu_ResetMenuSaveData(void)
 {
     memset(&gSaveBlock2Ptr->mainQuestData, 0, sizeof(gSaveBlock2Ptr->mainQuestData));
     memset(&gSaveBlock2Ptr->subQuestData, 0, sizeof(gSaveBlock2Ptr->subQuestData));
+}
+
+void Debug_SetAllQuestsUnlocked(void)
+{
+    for (u32 i = 0; i < QUEST_COUNT; i++)
+        SetQuestUnlocked(i);
+}
+
+void Debug_SetAllQuestsActiveState(void)
+{
+    for (u32 i = 0; i < QUEST_COUNT; i++)
+    {
+        SetQuestUnlocked(i);
+        SetQuestActiveState(i);
+    }
+}
+
+void Debug_SetAllQuestsInactiveState(void)
+{
+    for (u32 i = 0; i < QUEST_COUNT; i++)
+    {
+        SetQuestUnlocked(i);
+        SetQuestActiveState(i);
+        SetQuestInactiveState(i);
+    }
+}
+
+void Debug_SetAllQuestsRewardState(void)
+{
+    for (u32 i = 0; i < QUEST_COUNT; i++)
+    {
+        for (u32 j = 0; j < gMainQuests[i].numSubquests; j++)
+            SetSubquestCompletedState(i, j);
+
+        SetQuestUnlocked(i);
+        SetQuestActiveState(i);
+        SetQuestRewardState(i);
+    }
+}
+
+void Debug_SetAllQuestsCompletedState(void)
+{
+    for (u32 i = 0; i < QUEST_COUNT; i++)
+    {
+        for (u32 j = 0; j < gMainQuests[i].numSubquests; j++)
+            SetSubquestCompletedState(i, j);
+
+        SetQuestUnlocked(i);
+        SetQuestActiveState(i);
+        SetQuestRewardState(i);
+        SetQuestCompletedState(i);
+    }
 }
 
 u32 GetQuestIconForObjectEvent(struct ObjectEvent *objectEvent)
