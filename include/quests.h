@@ -33,8 +33,8 @@ extern const struct SubQuest gSubQuests2[];
 // functions
 void QuestMenu_Init(u32 a0, MainCallback callback);
 void Task_QuestMenu_OpenFromStartMenu(u8);
-void QuestMenu_CopyQuestName(u8 *dst, u32 questId);
-void QuestMenu_CopySubquestName(u8 *dst, u32 parentId, u32 childId);
+u8 *QuestMenu_CopyQuestName(u8 *dst, u32 questId);
+u8 *QuestMenu_CopySubquestName(u8 *dst, u32 parentId, u32 childId);
 void QuestMenu_ResetMenuSaveData(void);
 
 void SetQuestUnlocked(u32 questId);
@@ -44,6 +44,7 @@ void SetQuestRewardState(u32 questId);
 void SetQuestCompletedState(u32 questId);
 void SetQuestFavoriteState(u32 questId);
 void SetSubquestCompletedState(u32 parentId, u32 childId);
+void SetSubquestInactiveState(u32 parentId, u32 childId);
 
 bool32 IsQuestUnlocked(u32 questId);
 bool32 IsQuestActiveState(u32 questId);

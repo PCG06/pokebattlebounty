@@ -961,6 +961,9 @@ static u32 QuestMenu_GetSetSubquestState(u32 parentId, u32 childId, u32 caseId)
     case FLAG_SET_COMPLETED:
         gSaveBlock2Ptr->subQuestData[index] |= mask;
         return 1;
+    case FLAG_SET_INACTIVE:
+        gSaveBlock2Ptr->subQuestData[index] &= ~mask;
+        return 1;
     }
 
     return -1;
@@ -1429,6 +1432,15 @@ void SetSubquestCompletedState(u32 parentId, u32 childId)
 
     if (AreAllSubquestsComplete(parentId))
         SetQuestRewardState(parentId);
+}
+
+void SetSubquestInactiveState(u32 parentId, u32 childId)
+{
+    if (IsSubquestCompletedState(parentId, childId))
+        QuestMenu_GetSetSubquestState(parentId, childId, FLAG_SET_INACTIVE);
+
+    if (IsQuestRewardState(parentId))
+        RemoveQuestRewardState(parentId);
 }
 
 bool32 IsQuestUnlocked(u32 questId)
@@ -2125,14 +2137,14 @@ void Task_QuestMenu_OpenFromStartMenu(u8 taskId)
     }
 }
 
-void QuestMenu_CopyQuestName(u8 *dst, u32 questId)
+u8 *QuestMenu_CopyQuestName(u8 *dst, u32 questId)
 {
-    StringCopy(dst, gMainQuests[questId].name);
+    return StringCopy(dst, gMainQuests[questId].name);
 }
 
-void QuestMenu_CopySubquestName(u8 *dst, u32 parentId, u32 childId)
+u8 *QuestMenu_CopySubquestName(u8 *dst, u32 parentId, u32 childId)
 {
-    StringCopy(dst, gMainQuests[parentId].subquests[childId].name);
+    return StringCopy(dst, gMainQuests[parentId].subquests[childId].name);
 }
 
 void QuestMenu_ResetMenuSaveData(void)

@@ -458,6 +458,7 @@ static const struct DebugSelection sTrainer1Selection;
 static const struct DebugSelection sTrainer2Selection;
 static const struct DebugSelection sPartnerSelection;
 static const struct DebugSelection sSpecificQuestSelection;
+static const struct DebugSelection sSpecificSubquestSelection;
 
 #include "data/map_group_count.h"
 
@@ -614,6 +615,17 @@ static const struct DebugMenuOption sDebugMenu_Actions_SpecificQuest[] =
     { COMPOUND_STRING("Set inactive"),    DebugAction_Quest_Specific_Reset },
     { COMPOUND_STRING("Set reward"),      DebugAction_Quest_Specific_Reward },
     { COMPOUND_STRING("Set completed"),   DebugAction_Quest_Specific_Complete },
+    { NULL }
+};
+
+static const struct DebugMenuOption sDebugMenu_Actions_SpecificQuestWithSubquests[] =
+{
+    { COMPOUND_STRING("Unlock"),             DebugAction_Quest_Specific_Unlock },
+    { COMPOUND_STRING("Set active"),         DebugAction_Quest_Specific_Start },
+    { COMPOUND_STRING("Specific subquest…"), DebugAction_Selection_Init, &sSpecificSubquestSelection },
+    { COMPOUND_STRING("Set inactive"),       DebugAction_Quest_Specific_Reset },
+    { COMPOUND_STRING("Set reward"),         DebugAction_Quest_Specific_Reward },
+    { COMPOUND_STRING("Set completed"),      DebugAction_Quest_Specific_Complete },
     { NULL }
 };
 
@@ -1374,6 +1386,12 @@ static void DebugSelectionStep_ReturnToQuestMenu(u8 taskId)
 {
     Debug_RemoveCallbackMenu();
     DebugAction_OpenSubMenu(taskId, Debug_EventScript_QuestMenu);
+}
+
+static void DebugSelectionStep_ReturnToSpecificQuestMenu(u8 taskId)
+{
+    Debug_RemoveCallbackMenu();
+    DebugAction_OpenSubMenu(taskId, sDebugMenu_Actions_SpecificQuestWithSubquests);
 }
 
 static void DebugSelectionStep_ReturnToOutbreakMenu(u8 taskId)
@@ -3266,11 +3284,9 @@ static const struct DebugSelection sGiveItemSelection = {
     .maxSteps = 2,
 };
 
-static void Debug_DisplayQuestIcon(u8 taskId, u32 questId)
+static void Debug_DisplayQuestSprite(u8 taskId, u32 sprite, u32 spriteType)
 {
-    u32 sprite = gMainQuests[questId].sprite;
-
-    switch (gMainQuests[questId].spritetype)
+    switch (spriteType)
     {
     case ITEM:
         Debug_DisplayItemIcon(taskId, sprite);
@@ -3294,25 +3310,114 @@ static void Debug_DisplayQuestIcon(u8 taskId, u32 questId)
     }
 }
 
+static void Debug_DisplayQuestIcon(u8 taskId, u32 questId)
+{
+    Debug_DisplayQuestSprite(taskId, gMainQuests[questId].sprite, gMainQuests[questId].spritetype);
+}
+
 static void DebugSelectionStep_UpdateQuest(u8 taskId, u8 digits, u32 min, u32 max)
 {
     u32 questId = gTasks[taskId].tInput;
     Debug_DisplayQuestIcon(taskId, questId);
-    ConvertIntToDecimalStringN(gStringVar2, questId + 1, STR_CONV_MODE_LEADING_ZEROS, digits);
-    QuestMenu_CopyQuestName(gStringVar3, questId);
-    StringExpandPlaceholders(gStringVar1, COMPOUND_STRING("Quest {STR_VAR_2}: {STR_VAR_3}"));
-    u8 *end = StringCopy(gStringVar2, gMainQuests[questId].name);
-    WrapFontIdToFit(gStringVar2, end, DEBUG_MENU_FONT, WindowWidthPx(gTasks[taskId].tSubWindowId));
+    ConvertIntToDecimalStringN(gStringVar3, questId + 1, STR_CONV_MODE_LEADING_ZEROS, digits);
+    StringExpandPlaceholders(gStringVar1, COMPOUND_STRING("Quest: {STR_VAR_3}"));
+    u8 *end = QuestMenu_CopyQuestName(gStringVar2, questId);
+    WrapFontIdToFit(gStringVar3, end, DEBUG_MENU_FONT, WindowWidthPx(gTasks[taskId].tSubWindowId));
     StringCopy(gStringVar3, COMPOUND_STRING(""));
     DebugNativeStep_PrintWindowSelection(taskId);
 }
 
 static bool32 DebugSelection_SpecificQuest_OnComplete(u8 taskId)
 {
-    sDebugMenuListData->data[0] = DebugSelection_GetData(taskId, 0);
-    DebugAction_OpenSubMenu(taskId, sDebugMenu_Actions_SpecificQuest);
+    u32 questId = DebugSelection_GetData(taskId, 0);
+
+    sDebugMenuListData->data[0] = questId;
+    if (gMainQuests[questId].numSubquests > 0)
+        DebugAction_OpenSubMenu(taskId, sDebugMenu_Actions_SpecificQuestWithSubquests);
+    else
+        DebugAction_OpenSubMenu(taskId, sDebugMenu_Actions_SpecificQuest);
     return TRUE;
 }
+
+static u32 DebugSelectionStep_GetLastSubquest(u8 taskId)
+{
+    return gMainQuests[sDebugMenuListData->data[0]].numSubquests - 1;
+}
+
+static void Debug_DisplaySubquestIcon(u8 taskId, u32 parentId, u32 childId)
+{
+    Debug_DisplayQuestSprite(taskId, gMainQuests[parentId].subquests[childId].sprite, gMainQuests[parentId].subquests[childId].spritetype);
+}
+
+static void DebugSelectionStep_UpdateSubquest(u8 taskId, u8 digits, u32 min, u32 max)
+{
+    u32 parentId = sDebugMenuListData->data[0];
+    u32 childId = gTasks[taskId].tInput;
+
+    Debug_DisplaySubquestIcon(taskId, parentId, childId);
+    ConvertIntToDecimalStringN(gStringVar3, childId, STR_CONV_MODE_LEADING_ZEROS, digits);
+    StringExpandPlaceholders(gStringVar1, COMPOUND_STRING("Subquest: {STR_VAR_3}"));
+    u8 *end = QuestMenu_CopySubquestName(gStringVar2, parentId, childId);
+    WrapFontIdToFit(gStringVar2, end, DEBUG_MENU_FONT, WindowWidthPx(gTasks[taskId].tSubWindowId));
+    StringCopy(gStringVar3, COMPOUND_STRING(""));
+    DebugNativeStep_PrintWindowSelection(taskId);
+}
+
+static void DebugSelectionStep_UpdateSubquestState(u8 taskId, u8 digits, u32 min, u32 max)
+{
+    u32 parentId = sDebugMenuListData->data[0];
+    u32 childId = DebugSelection_GetData(taskId, 0);
+
+    if (gTasks[taskId].tInput)
+        StringCopy(gStringVar1, COMPOUND_STRING("State: {COLOR GREEN}TRUE"));
+    else
+        StringCopy(gStringVar1, COMPOUND_STRING("State: {COLOR RED}FALSE"));
+
+    u8 *end = QuestMenu_CopySubquestName(gStringVar2, parentId, childId);
+    WrapFontIdToFit(gStringVar2, end, DEBUG_MENU_FONT, WindowWidthPx(gTasks[taskId].tSubWindowId));
+    StringCopy(gStringVar3, COMPOUND_STRING(""));
+    DebugNativeStep_PrintWindowSelection(taskId);
+}
+
+static bool32 DebugSelection_SpecificSubquest_OnComplete(u8 taskId)
+{
+    u32 parentId = sDebugMenuListData->data[0];
+    u32 childId = DebugSelection_GetData(taskId, 0);
+
+    if (DebugSelection_GetData(taskId, 1))
+        SetSubquestCompletedState(parentId, childId);
+    else
+        SetSubquestInactiveState(parentId, childId);
+
+    DebugSelectionStep_ReturnToSpecificQuestMenu(taskId);
+    PlaySE(SE_SUCCESS);
+    return TRUE;
+}
+
+static const struct DebugSelectionStep sSubquestSelectionStep = {
+    .stepUpdate = DebugSelectionStep_UpdateSubquest,
+    .stepConfirm = DebugSelectionStep_GenericInputConfirm,
+    .minValue = 0,
+    .maxFunc = DebugSelectionStep_GetLastSubquest,
+    .digits = 2,
+    .useMaxFunc = TRUE
+};
+
+static const struct DebugSelectionStep sSubquestStateSelectionStep = {
+    .stepUpdate = DebugSelectionStep_UpdateSubquestState,
+    .stepConfirm = DebugSelectionStep_GenericInputConfirmAndDestroyIcon,
+    .minValue = 0,
+    .maxValue = 1,
+    .digits = 2
+};
+
+static const struct DebugSelection sSpecificSubquestSelection = {
+    .onInit = Debug_CreateInputDisplayWindow,
+    .onCancel = DebugSelectionStep_ReturnToSpecificQuestMenu,
+    .onComplete = DebugSelection_SpecificSubquest_OnComplete,
+    .steps = {&sSubquestSelectionStep, &sSubquestStateSelectionStep},
+    .maxSteps = 2,
+};
 
 static const struct DebugSelectionStep sQuestSelectionStep = {
     .stepUpdate = DebugSelectionStep_UpdateQuest,
