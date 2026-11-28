@@ -13,6 +13,7 @@
 #include "palette.h"
 #include "pokemon_icon.h"
 #include "quests.h"
+#include "region_map.h"
 #include "scanline_effect.h"
 #include "sound.h"
 #include "string_util.h"
@@ -1326,11 +1327,11 @@ static void GenerateQuestLocation(u32 questId)
 {
     if (!IsSubquestMode())
     {
-        StringCopy(gStringVar2, gMainQuests[questId].map);
+        GetMapNameHandleAquaHideout(gStringVar2, gMainQuests[questId].mapSecId);
     }
     else
     {
-        StringCopy(gStringVar2, gMainQuests[sStateDataPtr->parentId].subquests[questId].map);
+        GetMapNameHandleAquaHideout(gStringVar2, gMainQuests[sStateDataPtr->parentId].subquests[questId].mapSecId);
     }
 
     StringExpandPlaceholders(gStringVar4, sText_ShowLocation);
