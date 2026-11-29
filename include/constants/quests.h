@@ -86,6 +86,8 @@ enum
 
 #define QUEST_ARRAY_COUNT max(NUM_SUB_QUESTS, NUM_MAIN_QUESTS)
 
+#define NO_SUBQUESTS 0xFF
+
 enum {
     QUEST_NO_ICON,
     QUEST_OFFER_ICON,
@@ -158,6 +160,7 @@ enum QuestScrCmdParams
     QUEST_MENU_CHECK_REWARD,      // checks if questId is in Reward state. Returns result to gSpecialVar_Result
     QUEST_MENU_CHECK_COMPLETE,    // checks if questId has been completed. Returns result to gSpecialVar_Result
     QUEST_MENU_BUFFER_QUEST_NAME, // buffers a quest name to gStringVar1
+    QUEST_MENU_CHECK_COMPLETED_SUBQUESTS, // checks the number of subquests completed. Returns result to gSpecialVar_Result
 };
 
 #endif // GUARD_CONSTANTS_QUESTS_H

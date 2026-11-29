@@ -3114,21 +3114,27 @@
     .endm
 
     @ Check the quest state and return a number associated with quest state
-    .macro returnqueststate questId:req
-    callnative ScrCmd_returnqueststate, requests_effects=1
+    .macro getqueststate questId:req
+    callnative ScrCmd_getqueststate, requests_effects=1
     .byte \questId
     .endm
 
-    .macro openquestmenu
-    questmenu 0 0
+    .macro openquestmenu, questId=QUEST_1
+    questmenu QUEST_MENU_OPEN, \questId
+    .endm
+
+    @ Sets VAR_RESULT to number of subquests completed.
+	@ -1 if quest hasn't started.
+    .macro getcompletedsubquestscount questId:req
+    questmenu QUEST_MENU_CHECK_COMPLETED_SUBQUESTS, \questId
     .endm
 
     @ Starts the specified quest.
-	.macro startquest quest:req
+	.macro startquest questId:req
 	closemessage
 	delay 30
-	questmenu QUEST_MENU_SET_ACTIVE, \quest
-	questmenu QUEST_MENU_BUFFER_QUEST_NAME \quest
+	questmenu QUEST_MENU_SET_ACTIVE, \questId
+	questmenu QUEST_MENU_BUFFER_QUEST_NAME, \questId
     bufferstring 1 gText_QuestActive
 	playfanfare MUS_LEVEL_UP
 	msgbox gText_QuestAnnounce, MSGBOX_SIGN
@@ -3136,120 +3142,125 @@
 	.endm
 
     @ Completes the specified quest.
-	.macro completequest quest:req
+	.macro completequest questId:req
 	closemessage
 	delay 30
-	questmenu QUEST_MENU_COMPLETE_QUEST, \quest
-	questmenu QUEST_MENU_BUFFER_QUEST_NAME \quest
+	questmenu QUEST_MENU_COMPLETE_QUEST, \questId
+	questmenu QUEST_MENU_BUFFER_QUEST_NAME, \questId
     bufferstring 1 gText_QuestComplete
 	playfanfare MUS_LEVEL_UP
 	msgbox gText_QuestAnnounce, MSGBOX_SIGN
 	waitfanfare
 	.endm
 
-	.macro goto_if_quest_inactive quest:req, dest:req
-	questmenu QUEST_MENU_CHECK_INACTIVE \quest
+	.macro goto_if_quest_inactive questId:req, dest:req
+	questmenu QUEST_MENU_CHECK_INACTIVE, \questId
 	goto_if_eq VAR_RESULT, TRUE, \dest
 	.endm
 
-	.macro goto_if_quest_active quest:req, dest:req
-	questmenu QUEST_MENU_CHECK_ACTIVE \quest
+	.macro goto_if_quest_active questId:req, dest:req
+	questmenu QUEST_MENU_CHECK_ACTIVE, \questId
 	goto_if_eq VAR_RESULT, TRUE, \dest
 	.endm
 
-	.macro goto_if_quest_reward quest:req, dest:req
-	questmenu QUEST_MENU_CHECK_REWARD \quest
+	.macro goto_if_quest_reward questId:req, dest:req
+	questmenu QUEST_MENU_CHECK_REWARD, \questId
 	goto_if_eq VAR_RESULT, TRUE, \dest
 	.endm
 
-	.macro goto_if_quest_complete quest:req, dest:req
-	questmenu QUEST_MENU_CHECK_COMPLETE \quest
+	.macro goto_if_quest_complete questId:req, dest:req
+	questmenu QUEST_MENU_CHECK_COMPLETE, \questId
 	goto_if_eq VAR_RESULT, TRUE, \dest
 	.endm
 
-    .macro goto_if_quest_not_inactive quest:req, dest:req
-    questmenu QUEST_MENU_CHECK_INACTIVE \quest
+    .macro goto_if_quest_not_inactive questId:req, dest:req
+    questmenu QUEST_MENU_CHECK_INACTIVE, \questId
     goto_if_eq VAR_RESULT, FALSE, \dest
     .endm
 
-    .macro goto_if_quest_not_active quest:req, dest:req
-    questmenu QUEST_MENU_CHECK_ACTIVE \quest
+    .macro goto_if_quest_not_active questId:req, dest:req
+    questmenu QUEST_MENU_CHECK_ACTIVE, \questId
     goto_if_eq VAR_RESULT, FALSE, \dest
     .endm
 
-    .macro goto_if_quest_not_reward quest:req, dest:req
-    questmenu QUEST_MENU_CHECK_REWARD \quest
+    .macro goto_if_quest_not_reward questId:req, dest:req
+    questmenu QUEST_MENU_CHECK_REWARD, \questId
     goto_if_eq VAR_RESULT, FALSE, \dest
     .endm
 
-    .macro goto_if_quest_not_complete quest:req, dest:req
-    questmenu QUEST_MENU_CHECK_COMPLETE \quest
+    .macro goto_if_quest_not_complete questId:req, dest:req
+    questmenu QUEST_MENU_CHECK_COMPLETE, \questId
     goto_if_eq VAR_RESULT, FALSE, \dest
     .endm
 
-    .macro call_if_quest_inactive quest:req, dest:req
-    questmenu QUEST_MENU_CHECK_INACTIVE \quest
+    .macro call_if_quest_inactive questId:req, dest:req
+    questmenu QUEST_MENU_CHECK_INACTIVE, \questId
     call_if_eq VAR_RESULT, TRUE, \dest
     .endm
 
-    .macro call_if_quest_active quest:req, dest:req
-    questmenu QUEST_MENU_CHECK_ACTIVE \quest
+    .macro call_if_quest_active questId:req, dest:req
+    questmenu QUEST_MENU_CHECK_ACTIVE, \questId
     call_if_eq VAR_RESULT, TRUE, \dest
     .endm
 
-    .macro call_if_quest_reward quest:req, dest:req
-    questmenu QUEST_MENU_CHECK_REWARD \quest
+    .macro call_if_quest_reward questId:req, dest:req
+    questmenu QUEST_MENU_CHECK_REWARD, \questId
     call_if_eq VAR_RESULT, TRUE, \dest
     .endm
 
-    .macro call_if_quest_complete quest:req, dest:req
-    questmenu QUEST_MENU_CHECK_COMPLETE \quest
+    .macro call_if_quest_complete questId:req, dest:req
+    questmenu QUEST_MENU_CHECK_COMPLETE, \questId
     call_if_eq VAR_RESULT, TRUE, \dest
     .endm
 
-    .macro call_if_quest_not_inactive quest:req, dest:req
-    questmenu QUEST_MENU_CHECK_INACTIVE \quest
+    .macro call_if_quest_not_inactive questId:req, dest:req
+    questmenu QUEST_MENU_CHECK_INACTIVE \questId
     call_if_eq VAR_RESULT, FALSE, \dest
     .endm
 
-    .macro call_if_quest_not_active quest:req, dest:req
-    questmenu QUEST_MENU_CHECK_ACTIVE \quest
+    .macro call_if_quest_not_active questId:req, dest:req
+    questmenu QUEST_MENU_CHECK_ACTIVE, \questId
     call_if_eq VAR_RESULT, FALSE, \dest
     .endm
 
-    .macro call_if_quest_not_reward quest:req, dest:req
-    questmenu QUEST_MENU_CHECK_REWARD \quest
+    .macro call_if_quest_not_reward questId:req, dest:req
+    questmenu QUEST_MENU_CHECK_REWARD, \questId
     call_if_eq VAR_RESULT, FALSE, \dest
     .endm
 
-    .macro call_if_quest_not_complete quest:req, dest:req
-    questmenu QUEST_MENU_CHECK_COMPLETE \quest
+    .macro call_if_quest_not_complete questId:req, dest:req
+    questmenu QUEST_MENU_CHECK_COMPLETE, \questId
     call_if_eq VAR_RESULT, FALSE, \dest
     .endm
 
-	.macro completesubquest quest:req, subquest:req
+	.macro completesubquest parentId:req, childId:req
 	closemessage
-	subquestmenu QUEST_MENU_COMPLETE_QUEST, \quest, \subquest
+	subquestmenu QUEST_MENU_COMPLETE_QUEST, \parentId, \childId
 	.endm
 
-    .macro goto_if_subquest_complete parent:req,child:req, dest:req
-    subquestmenu QUEST_MENU_CHECK_COMPLETE \parent \child
+    .macro goto_if_subquest_complete parentId:req, childId:req, dest:req
+    subquestmenu QUEST_MENU_CHECK_COMPLETE, \parentId, \childId
     goto_if_eq VAR_RESULT, TRUE, \dest
     .endm
 
-    .macro call_if_subquest_complete parent:req,child:req, dest:req
-    subquestmenu QUEST_MENU_CHECK_COMPLETE \parent \child
+    .macro call_if_subquest_complete parentId:req, childId:req, dest:req
+    subquestmenu QUEST_MENU_CHECK_COMPLETE, \parentId, \childId
     call_if_eq VAR_RESULT, TRUE, \dest
     .endm
 
-    .macro goto_if_subquest_not_complete parent:req,child:req, dest:req
-    subquestmenu QUEST_MENU_CHECK_COMPLETE \parent \child
+    .macro goto_if_subquest_not_complete parentId:req, childId:req, dest:req
+    subquestmenu QUEST_MENU_CHECK_COMPLETE, \parentId, \childId
     goto_if_eq VAR_RESULT, FALSE, \dest
     .endm
 
-    .macro call_if_subquest_not_complete parent:req,child:req, dest:req
-    subquestmenu QUEST_MENU_CHECK_COMPLETE \parent \child
+    .macro call_if_subquest_not_complete parentId:req, childId:req, dest:req
+    subquestmenu QUEST_MENU_CHECK_COMPLETE, \parentId, \childId
     call_if_eq VAR_RESULT, FALSE, \dest
+    .endm
+
+    @ Sets VAR_RESULT to TRUE if subquest is completed
+    .macro issubquestcomplete parentId:req, childId:req
+	subquestmenu QUEST_MENU_CHECK_COMPLETE, \parentId, \childId
     .endm
 
 	.set EmoteMovement_0,  Common_Movement_ExclamationMark  @ EMOTE_EXCLAM
