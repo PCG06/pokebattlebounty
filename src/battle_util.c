@@ -11630,3 +11630,41 @@ bool32 IsWholeSideAlive(enum BattlerId sideBattler)
     }
     return TRUE;
 }
+
+// Display proper damage category in battle move descriptions
+enum DamageCategory GetBattlerMoveDamageCategory(enum BattlerId battler, enum Move move)
+{
+    switch (GetMoveEffect(move))
+    {
+    case EFFECT_PHOTON_GEYSER:
+        if (GetCategoryBasedOnStats(battler) == DAMAGE_CATEGORY_PHYSICAL)
+            return DAMAGE_CATEGORY_PHYSICAL;
+        else
+            return DAMAGE_CATEGORY_SPECIAL;
+        break;
+    case EFFECT_SHELL_SIDE_ARM:
+        return gBattleStruct->shellSideArmCategory[battler][GetOppositeBattler(battler)];
+        break;
+    case EFFECT_TERA_BLAST:
+        if (GetActiveGimmick(battler) == GIMMICK_TERA)
+        {
+            if (GetCategoryBasedOnStats(battler) == DAMAGE_CATEGORY_PHYSICAL)
+                return DAMAGE_CATEGORY_PHYSICAL;
+            else
+                return DAMAGE_CATEGORY_SPECIAL;
+        }
+        break;
+    case EFFECT_TERA_STARSTORM:
+        if (GetActiveGimmick(battler) == GIMMICK_TERA && GetBaseSpecies(GetMonData(GetBattlerMon(battler), MON_DATA_SPECIES)) == SPECIES_TERAPAGOS)
+        {
+            if (GetCategoryBasedOnStats(battler) == DAMAGE_CATEGORY_PHYSICAL)
+                return DAMAGE_CATEGORY_PHYSICAL;
+            else
+                return DAMAGE_CATEGORY_SPECIAL;
+        }
+    default:
+        break;
+    }
+
+    return GetBattleMoveCategory(move);
+}
