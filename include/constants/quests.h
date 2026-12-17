@@ -37,7 +37,7 @@ enum
     QUEST_COUNT,
 };
 
-// Side Quests defines
+// Sub Quests defines
 enum
 {
     // Sub Quests of Main Quest 1
@@ -78,8 +78,11 @@ enum
     SUB_QUEST_COUNT
 };
 
-#define QUEST_1_SUB_COUNT SUB_QUEST_10 + 1
-#define QUEST_2_SUB_COUNT SUB_QUEST_30 - SUB_QUEST_10
+#define QUEST_1_SUB_COUNT (SUB_QUEST_10 + 1)
+#define QUEST_2_SUB_COUNT (SUB_QUEST_30 - SUB_QUEST_10)
+
+#define QUEST_1_SUBQUESTS(id) (id)
+#define QUEST_2_SUBQUESTS(id) (id - QUEST_1_SUB_COUNT)
 
 #define NUM_MAIN_QUESTS (u32) QUEST_COUNT
 #define NUM_SUB_QUESTS  (u32) SUB_QUEST_COUNT
